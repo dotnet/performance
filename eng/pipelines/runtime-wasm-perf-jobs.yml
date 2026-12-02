@@ -1,7 +1,8 @@
 # This contains all the wasm related perf jobs
 parameters:
   runProfile: 'non-v8'
-  runMono: true
+  # Callers targeting dotnet/runtime 11.0 and earlier must pass runMono: true.
+  runMono: false
   downloadSpecificBuild: null # { buildId, pipeline, branchName, project }
   runtimeRepoAlias: runtime
   performanceRepoAlias: self
