@@ -777,6 +777,7 @@ def logical_machine_to_queue(logical_machine: str, internal: bool, os_group: str
                 "perfpixel10a": "Windows.11.Amd64.Pixel.10.Perf",
                 "perfampere": "Windows.Server.Arm64.Perf",
                 "perfviper": "Windows.11.Amd64.Viper.Perf",
+                "perfwombat": "Windows.11.Amd64.Wombat.Perf",
                 "cloudvm": "Windows.10.Amd64"
             }
             return queue_map.get(logical_machine, "Windows.11.Amd64.Tiger.Perf")
@@ -793,6 +794,7 @@ def logical_machine_to_queue(logical_machine: str, internal: bool, os_group: str
                 "perfiphone17": "Mac.iPhone.17.Perf",
                 "perftiger_crossgen": "Ubuntu.1804.Amd64.Tiger.Perf",
                 "perfviper": "Ubuntu.2204.Amd64.Viper.Perf",
+                "perfwombat": "AzureLinux.3.Amd64.Wombat.Perf",
                 "cloudvm": "Ubuntu.2204.Amd64"
             }
             return queue_map.get(logical_machine, "Ubuntu.2204.Amd64.Tiger.Perf")

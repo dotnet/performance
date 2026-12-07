@@ -221,3 +221,29 @@ jobs:
       machinePool: Viper
       queue: Ubuntu.2204.Amd64.Viper.Perf
       ${{ insert }}: ${{ parameters.jobParameters }}
+
+- ${{ if and(containsValue(parameters.buildMachines, 'win-x64-wombat'), not(eq(parameters.isPublic, true))) }}: # Windows x64 Wombat only used in private builds
+  - template: ${{ parameters.jobTemplate }}
+    parameters:
+      osGroup: windows
+      osVersion: Win11
+      archType: x64
+      pool:
+        vmImage: windows-2025
+      machinePool: Wombat
+      queue: Windows.11.Amd64.Wombat.Perf
+      ${{ insert }}: ${{ parameters.jobParameters }}
+
+- ${{ if and(containsValue(parameters.buildMachines, 'azurelinux3-x64-wombat'), not(eq(parameters.isPublic, true))) }}: # Azure Linux 3 x64 Wombat only used in private builds
+  - template: ${{ parameters.jobTemplate }}
+    parameters:
+      osGroup: azurelinux
+      osDistro: azurelinux
+      osVersion: 3
+      archType: x64
+      pool:
+        vmImage: ubuntu-latest
+      container: ubuntu_x64_build_container
+      machinePool: Wombat
+      queue: AzureLinux.3.Amd64.Wombat.Perf
+      ${{ insert }}: ${{ parameters.jobParameters }}

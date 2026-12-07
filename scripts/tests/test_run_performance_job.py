@@ -115,6 +115,14 @@ def test_r2r_interpreter_matches_target_and_preserves_toolchain(os_group, framew
     assert arguments[arguments.index("--aotcompilerpath") + 1] == prefix + "crossgen2"
 
 
+@pytest.mark.parametrize(("os_group", "queue"), [
+    ("windows", "Windows.11.Amd64.Wombat.Perf"),
+    ("linux", "AzureLinux.3.Amd64.Wombat.Perf"),
+])
+def test_wombat_logical_machine_maps_to_its_own_queue(os_group, queue):
+    assert job.logical_machine_to_queue("perfwombat", True, os_group, "x64") == queue
+
+
 def test_r2r_interpreter_requires_an_explicit_framework():
     with pytest.raises(ValueError, match="target framework is required"):
         get_bdn_arguments(

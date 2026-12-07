@@ -317,7 +317,9 @@ jobs:
       jobTemplate: /eng/pipelines/templates/run-scenarios-job.yml
       buildMachines:
         - win-x64-viper
+        - win-x64-wombat
         - ubuntu-x64-viper
+        - azurelinux3-x64-wombat
         - win-arm64-ampere
         - ubuntu-arm64-ampere
       isPublic: false
@@ -335,6 +337,7 @@ jobs:
       jobTemplate: /eng/pipelines/templates/run-scenarios-job.yml
       buildMachines:
         - win-x64-viper
+        - win-x64-wombat
         - win-arm64-ampere
       isPublic: false
       jobParameters:
@@ -539,7 +542,9 @@ jobs:
         jobTemplate: /eng/pipelines/templates/run-scenarios-job.yml
         buildMachines:
           - win-x64-viper
+          - win-x64-wombat
           - ubuntu-x64-viper
+          - azurelinux3-x64-wombat
           - win-arm64-ampere
           - ubuntu-arm64-ampere
         isPublic: false
@@ -557,7 +562,9 @@ jobs:
       jobTemplate: /eng/pipelines/templates/run-scenarios-job.yml
       buildMachines:
         - win-x64-viper
+        - win-x64-wombat
         - ubuntu-x64-viper
+        - azurelinux3-x64-wombat
         - win-arm64-ampere
       isPublic: false
       jobParameters:
@@ -581,6 +588,7 @@ jobs:
       jobTemplate: /eng/pipelines/templates/run-scenarios-job.yml
       buildMachines:
         - win-x64-viper
+        - win-x64-wombat
         - win-x86-viper
         #- ubuntu-x64-1804 reenable under new machine on new ubuntu once lttng/events are available
       isPublic: false
@@ -599,7 +607,9 @@ jobs:
         jobTemplate: /eng/pipelines/templates/run-performance-job.yml
         buildMachines:
           - win-x64-viper
+          - win-x64-wombat
           - ubuntu-x64-viper
+          - azurelinux3-x64-wombat
           - win-arm64-ampere
           - ubuntu-arm64-ampere
         isPublic: false
@@ -617,7 +627,9 @@ jobs:
       jobTemplate: /eng/pipelines/templates/run-performance-job.yml
       buildMachines:
         - win-x64-viper
+        - win-x64-wombat
         - ubuntu-x64-viper
+        - azurelinux3-x64-wombat
         - win-arm64-ampere
         - ubuntu-arm64-ampere
       isPublic: false
@@ -636,7 +648,9 @@ jobs:
       jobTemplate: /eng/pipelines/templates/run-performance-job.yml
       buildMachines:
         - win-x64-viper
+        - win-x64-wombat
         - ubuntu-x64-viper
+        - azurelinux3-x64-wombat
         - win-arm64-ampere
         - ubuntu-arm64-ampere
       isPublic: false
@@ -655,7 +669,9 @@ jobs:
       jobTemplate: /eng/pipelines/templates/run-performance-job.yml
       buildMachines:
         - win-x64-viper
+        - win-x64-wombat
         - ubuntu-x64-viper
+        - azurelinux3-x64-wombat
         - win-arm64-ampere
         - ubuntu-arm64-ampere
       isPublic: false
@@ -674,7 +690,9 @@ jobs:
       jobTemplate: /eng/pipelines/templates/run-performance-job.yml
       buildMachines:
         - win-x64-viper
+        - win-x64-wombat
         - ubuntu-x64-viper
+        - azurelinux3-x64-wombat
         - win-arm64-ampere
         - ubuntu-arm64-ampere
       isPublic: false
@@ -693,7 +711,9 @@ jobs:
       jobTemplate: /eng/pipelines/templates/run-performance-job.yml
       buildMachines:
         - win-x64-viper
+        - win-x64-wombat
         - ubuntu-x64-viper
+        - azurelinux3-x64-wombat
         - win-arm64-ampere
         - ubuntu-arm64-ampere
       isPublic: false
@@ -717,7 +737,9 @@ jobs:
       jobTemplate: /eng/pipelines/templates/run-performance-job.yml
       buildMachines:
         - win-x64-viper
+        - win-x64-wombat
         - ubuntu-x64-viper
+        - azurelinux3-x64-wombat
         - win-arm64-ampere
         - ubuntu-arm64-ampere
       isPublic: false
@@ -743,7 +765,9 @@ jobs:
         jobTemplate: /eng/pipelines/templates/run-performance-job.yml
         buildMachines:
           - win-x64-viper
+          - win-x64-wombat
           - ubuntu-x64-viper
+          - azurelinux3-x64-wombat
           # Illink.Utilities is not supported on ARM: The type initializer for 'ILLinkBenchmarks.Utilities' threw a NotSupportedException (Unsupported architecture). (06/2023)
         isPublic: false
         jobParameters:
@@ -759,7 +783,9 @@ jobs:
       jobTemplate: /eng/pipelines/templates/run-performance-job.yml
       buildMachines:
         - win-x64-viper
+        - win-x64-wombat
         - ubuntu-x64-viper
+        - azurelinux3-x64-wombat
         - win-arm64-ampere
         - ubuntu-arm64-ampere
       isPublic: false
