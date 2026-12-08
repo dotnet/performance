@@ -68,13 +68,12 @@ it does not cancel queued work or alter external pipeline UI schedules, resource
 refs, or producer repositories. Reproducing an old source checkout alone does
 not change those live definitions.
 
-The shared `eng/pipelines/runtime-slow-perf-jobs.yml` and
-`eng/pipelines/runtime-wasm-perf-jobs.yml` templates accept `runMono: false` to
-disable their Mono jobs. The default is `true` to preserve existing callers,
-including runtime release branches. The slow template also disables the
-corresponding ARM64 Mono builds while retaining CoreCLR jobs. The WASM template
-skips the Mono-only `non-v8` build when disabled; runtime owns the build flavors
-for the retained `v8` profile. These controls do not remove manual Mono support.
+The shared `eng/pipelines/runtime-wasm-perf-jobs.yml` template accepts `runMono`
+to control its Mono jobs and defaults it to `false`. Callers targeting
+dotnet/runtime 11.0 and earlier must explicitly pass `runMono: true`. The
+template skips the Mono-only `non-v8` build when disabled; runtime owns the
+build flavors for the retained `v8` profile. This control does not remove manual
+Mono support.
 
 Runtime sample-app scenarios support Android CoreCLR and iOS CoreCLR/NativeAOT.
 Mobile Mono scenarios and the Mono-only iOS LLVM option are no longer supported.
