@@ -164,7 +164,7 @@ namespace GC.Infrastructure.Commands.Microbenchmark
                             // we need some env vars (for example CORE_ROOT) before BDN run and process them from CLI args
                             foreach (var kv in run.Value.environment_variables)
                             {
-                                bdnProcess.StartInfo.EnvironmentVariables.Add(kv.Key, kv.Value);
+                                bdnProcess.StartInfo.EnvironmentVariables[kv.Key] = kv.Value;
                             }
 
                             StringBuilder consoleOutput = new();
