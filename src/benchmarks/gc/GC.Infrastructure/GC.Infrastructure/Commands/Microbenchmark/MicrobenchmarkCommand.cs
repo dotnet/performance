@@ -161,10 +161,10 @@ namespace GC.Infrastructure.Commands.Microbenchmark
                             bdnProcess.StartInfo.RedirectStandardOutput = true;
                             bdnProcess.StartInfo.CreateNoWindow = true;
 
-                            // we need some env vars (for example CORE_ROOT) before BDN run and process them from CLI args
-                            foreach (var kv in run.Value.environment_variables ?? new Dictionary<string, string>())
+                            // passing CORE_ROOT in CLI param is late. We need it at BDN process start.
+                            if (run.Value.environment_variables?.ContainsKey("CORE_ROOT") == true)
                             {
-                                bdnProcess.StartInfo.EnvironmentVariables[kv.Key] = kv.Value;
+                                bdnProcess.StartInfo.EnvironmentVariables["CORE_ROOT"] = run.Value.environment_variables["CORE_ROOT"];
                             }
 
                             StringBuilder consoleOutput = new();
