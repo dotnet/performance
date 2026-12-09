@@ -162,7 +162,7 @@ namespace GC.Infrastructure.Commands.Microbenchmark
                             bdnProcess.StartInfo.CreateNoWindow = true;
 
                             // we need some env vars (for example CORE_ROOT) before BDN run and process them from CLI args
-                            foreach (var kv in run.Value.environment_variables)
+                            foreach (var kv in run.Value.environment_variables ?? new Dictionary<string, string>())
                             {
                                 bdnProcess.StartInfo.EnvironmentVariables[kv.Key] = kv.Value;
                             }
