@@ -291,6 +291,12 @@ namespace GC.Infrastructure.Core.Analysis.Microbenchmarks
                     foreach (var benchmark in benchmarks)
                     {
                         Statistics statistics = benchmark.Statistics;
+                        if (statistics is null)
+                        {
+                            Console.WriteLine($"Benchmark '{benchmark.FullName}' did not provided any statistics.");
+                            continue;
+                        }
+
                         var benchmarkFullName = benchmark.FullName;
 
                         MicrobenchmarkResult? microbenchmarkResult = null;
