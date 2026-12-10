@@ -207,7 +207,7 @@ namespace GC.Infrastructure.Core.Analysis.Microbenchmarks
 
                             if (statistics is null)
                             {
-                                Console.WriteLine($"Benchmark '{benchmark.FullName}' did not provided any statistics. Check it's log file in '{outputPathForRun}' for failures.");
+                                Console.WriteLine($"Benchmark '{benchmark.FullName}' did not provide any statistics. Check it's log file in '{outputPathForRun}' for failures.");
                                 continue;
                             }
 
@@ -293,7 +293,7 @@ namespace GC.Infrastructure.Core.Analysis.Microbenchmarks
                         Statistics statistics = benchmark.Statistics;
                         if (statistics is null)
                         {
-                            Console.WriteLine($"Benchmark '{benchmark.FullName}' did not provided any statistics.");
+                            Console.WriteLine($"Benchmark '{benchmark.FullName}' did not provide any statistics.");
                             continue;
                         }
 
