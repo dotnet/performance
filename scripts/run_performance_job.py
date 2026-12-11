@@ -805,8 +805,8 @@ def resolve_queue(args: RunPerformanceJobArgs):
             raise Exception("Either queue or logical machine must be specifed")
         args.queue = logical_machine_to_queue(args.logical_machine, args.internal, args.os_group, args.architecture)
         if not args.internal:
-            # Public/PR runs use the stock open queues, so the logical machine's distro (e.g. azurelinux) doesn't apply.
-            args.os_distro = None
+            # Public/PR runs use the stock open queues (Ubuntu on non-Windows), so the logical machine's distro (e.g. azurelinux) doesn't apply.
+            args.os_distro = None if args.os_group == "windows" else "ubuntu"
 
 def get_bdn_arguments(
         run_categories: str,

@@ -123,13 +123,14 @@ def test_wombat_logical_machine_maps_to_its_own_queue(os_group, queue):
     assert job.logical_machine_to_queue("perfwombat", True, os_group, "x64") == queue
 
 
-@pytest.mark.parametrize(("internal", "queue", "os_distro"), [
-    (True, "AzureLinux.3.Amd64.Wombat.Perf", "azurelinux"),
-    (False, "Ubuntu.2204.Amd64.Open", None),
+@pytest.mark.parametrize(("os_group", "internal", "queue", "os_distro"), [
+    ("linux", True, "AzureLinux.3.Amd64.Wombat.Perf", "azurelinux"),
+    ("linux", False, "Ubuntu.2204.Amd64.Open", "ubuntu"),
+    ("windows", False, "Windows.10.Amd64.ClientRS4.DevEx.15.8.Open", None),
 ])
-def test_os_distro_follows_the_resolved_queue(internal, queue, os_distro):
+def test_os_distro_follows_the_resolved_queue(os_group, internal, queue, os_distro):
     args = job.RunPerformanceJobArgs(
-        run_kind="micro", architecture="x64", os_group="linux", performance_repo_dir=".",
+        run_kind="micro", architecture="x64", os_group=os_group, performance_repo_dir=".",
         logical_machine="perfwombat", os_distro="azurelinux", internal=internal)
 
     job.resolve_queue(args)
