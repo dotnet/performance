@@ -111,6 +111,13 @@ namespace GC.Infrastructure.Commands.Microbenchmark
                         bdnProcess.StartInfo.Arguments = baselineFileNameAndCommand.Item2;
                         bdnProcess.StartInfo.UseShellExecute = false;
                         bdnProcess.StartInfo.CreateNoWindow = true;
+
+                        // passing CORE_ROOT in CLI param is late. We need it at BDN process start.
+                        if (baselineKVP.Value.environment_variables?.ContainsKey("CORE_ROOT") == true)
+                        {
+                            bdnProcess.StartInfo.EnvironmentVariables["CORE_ROOT"] = baselineKVP.Value.environment_variables["CORE_ROOT"];
+                        }
+
                         bdnProcess.Start();
                         bdnProcess.WaitForExit((int)configuration.Environment.default_max_seconds * 1000);
                     }
@@ -160,6 +167,12 @@ namespace GC.Infrastructure.Commands.Microbenchmark
                             bdnProcess.StartInfo.RedirectStandardError = true;
                             bdnProcess.StartInfo.RedirectStandardOutput = true;
                             bdnProcess.StartInfo.CreateNoWindow = true;
+
+                            // passing CORE_ROOT in CLI param is late. We need it at BDN process start.
+                            if (run.Value.environment_variables?.ContainsKey("CORE_ROOT") == true)
+                            {
+                                bdnProcess.StartInfo.EnvironmentVariables["CORE_ROOT"] = run.Value.environment_variables["CORE_ROOT"];
+                            }
 
                             StringBuilder consoleOutput = new();
                             StringBuilder consoleError = new();
