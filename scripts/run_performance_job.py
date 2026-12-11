@@ -799,6 +799,15 @@ def logical_machine_to_queue(logical_machine: str, internal: bool, os_group: str
             }
             return queue_map.get(logical_machine, "Ubuntu.2204.Amd64.Tiger.Perf")
 
+def resolve_queue(args: RunPerformanceJobArgs):
+    if args.queue is None:
+        if args.logical_machine is None:
+            raise Exception("Either queue or logical machine must be specifed")
+        args.queue = logical_machine_to_queue(args.logical_machine, args.internal, args.os_group, args.architecture)
+        if not args.internal:
+            # Public/PR runs use the stock open queues, so the logical machine's distro (e.g. azurelinux) doesn't apply.
+            args.os_distro = None
+
 def get_bdn_arguments(
         run_categories: str,
         internal: bool,
@@ -1112,10 +1121,7 @@ def run_performance_job(args: RunPerformanceJobArgs):
     channel = args.channel or cleaned_branch_name
     args.framework = get_target_framework(args, channel)
 
-    if args.queue is None:
-        if args.logical_machine is None:
-            raise Exception("Either queue or logical machine must be specifed")
-        args.queue = logical_machine_to_queue(args.logical_machine, args.internal, args.os_group, args.architecture)
+    resolve_queue(args)
 
     if args.performance_repo_ci:
         # needs to be unique to avoid logs overwriting in mc.dot.net

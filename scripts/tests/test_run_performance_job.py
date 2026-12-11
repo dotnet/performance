@@ -123,6 +123,20 @@ def test_wombat_logical_machine_maps_to_its_own_queue(os_group, queue):
     assert job.logical_machine_to_queue("perfwombat", True, os_group, "x64") == queue
 
 
+@pytest.mark.parametrize(("internal", "queue", "os_distro"), [
+    (True, "AzureLinux.3.Amd64.Wombat.Perf", "azurelinux"),
+    (False, "Ubuntu.2204.Amd64.Open", None),
+])
+def test_os_distro_follows_the_resolved_queue(internal, queue, os_distro):
+    args = job.RunPerformanceJobArgs(
+        run_kind="micro", architecture="x64", os_group="linux", performance_repo_dir=".",
+        logical_machine="perfwombat", os_distro="azurelinux", internal=internal)
+
+    job.resolve_queue(args)
+
+    assert (args.queue, args.os_distro) == (queue, os_distro)
+
+
 def test_r2r_interpreter_requires_an_explicit_framework():
     with pytest.raises(ValueError, match="target framework is required"):
         get_bdn_arguments(
