@@ -26,6 +26,20 @@ parameters:
       configs:
         - linux_x64
         - windows_x64
+  - name: wombatMicro
+    type: object
+    default:
+      enabled: true
+      # windows_x64 is deferred until the Windows Wombat machines can install Python prereqs.
+      configs:
+        - linux_x64
+  - name: wombatMicroRuntimeAsync
+    type: object
+    default:
+      enabled: true
+      # windows_x64 is deferred until the Windows Wombat machines can install Python prereqs.
+      configs:
+        - linux_x64
   - name: cobaltMicroRuntimeAsync
     type: object
     default:
@@ -218,7 +232,7 @@ jobs:
 
   # CoreCLR Viper microbenchmarks runtime-async experiment — controlled by viperMicroRuntimeAsync toggle.
   # Enables the runtime-async feature via the 'runtimeasync' experiment.
-  # Platform selection is driven by viperMicroRuntimeAsync.configs (default: linux_x64, windows_x64).
+  # Platform selection is driven by viperMicroRuntimeAsync.configs (default: linux_x64).
   - ${{ if eq(parameters.viperMicroRuntimeAsync.enabled, true) }}:
     - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
       parameters:
@@ -230,6 +244,48 @@ jobs:
           liveLibrariesBuildConfig: Release
           runKind: micro
           logicalMachine: 'perfviper'
+          runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
+          performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
+          experimentName: runtimeasync
+          additionalJobIdentifier: 'RuntimeAsync'
+          ${{ each parameter in parameters.jobParameters }}:
+            ${{ parameter.key }}: ${{ parameter.value }}
+
+  # CoreCLR Wombat microbenchmarks — controlled by wombatMicro toggle.
+  # Platform selection is driven by wombatMicro.configs (default: linux_x64).
+  # Linux runs on Azure Linux 3; osDistro only affects non-Windows Helix setup.
+  - ${{ if eq(parameters.wombatMicro.enabled, true) }}:
+    - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
+      parameters:
+        jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }}
+        buildConfig: release
+        runtimeFlavor: coreclr
+        platforms: ${{ parameters.wombatMicro.configs }}
+        jobParameters:
+          liveLibrariesBuildConfig: Release
+          runKind: micro
+          logicalMachine: 'perfwombat'
+          osDistro: 'azurelinux'
+          runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
+          performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
+          ${{ each parameter in parameters.jobParameters }}:
+            ${{ parameter.key }}: ${{ parameter.value }}
+
+  # CoreCLR Wombat microbenchmarks runtime-async experiment — controlled by wombatMicroRuntimeAsync toggle.
+  # Enables the runtime-async feature via the 'runtimeasync' experiment.
+  # Platform selection is driven by wombatMicroRuntimeAsync.configs (default: linux_x64).
+  - ${{ if eq(parameters.wombatMicroRuntimeAsync.enabled, true) }}:
+    - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
+      parameters:
+        jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }}
+        buildConfig: release
+        runtimeFlavor: coreclr
+        platforms: ${{ parameters.wombatMicroRuntimeAsync.configs }}
+        jobParameters:
+          liveLibrariesBuildConfig: Release
+          runKind: micro
+          logicalMachine: 'perfwombat'
+          osDistro: 'azurelinux'
           runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
           performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
           experimentName: runtimeasync
