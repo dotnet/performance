@@ -28,6 +28,11 @@ For equivalent manual setup, pass `--channel main --framework <TFM>` to
 main's target otherwise. Pass the matching platform-qualified target to the
 scenario's precommand. The framework override does not change the SDK channel.
 
+Windows ARM64 CI scenarios prepare payloads with an x64 SDK, then replace it
+with the staged ARM64 SDK before submission to Helix. The initial CertHelper
+publish disables MSBuild node reuse so a build server cannot keep the x64 SDK's
+`hostfxr.dll` loaded during replacement.
+
 This is a general guideline on how the scenario tests are arranged in this repo. We will walk through it by measuring the **startup time of an empty console template** as a sample scenario. For other scenarios, refer to the following links:
 
 - [How to run SDK scenario tests](./sdk-scenarios.md)

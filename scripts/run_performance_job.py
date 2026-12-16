@@ -1680,7 +1680,8 @@ def run_performance_job(args: RunPerformanceJobArgs):
         add_package_source(
             os.path.join(performance_payload_dir, "NuGet.config"), "daily-sdk-build", daily_sdk_build_feed)
 
-    def publish_dotnet_app_to_payload(payload_dir_name: str, csproj_path: str, self_contained: bool = True):
+    def publish_dotnet_app_to_payload(payload_dir_name: str, csproj_path: str, self_contained: bool = True,
+                                      *, disable_node_reuse: bool = False):
         RunCommand([
             dotnet_executable_path, "publish", 
             "-c", "Release", 
@@ -1691,11 +1692,17 @@ def run_performance_job(args: RunPerformanceJobArgs):
             f"-p:RestoreAdditionalProjectSources={daily_sdk_build_feed}" if daily_sdk_build_feed else "",
             "-p:UseLegacyPerfCollect=false" if args.run_kind == "msbuild_scenarios" else "",
             csproj_path,
+            *(["/nodeReuse:false"] if disable_node_reuse else []),
             f"/bl:{os.path.join(ci_artifacts_log_dir, f'{payload_dir_name}.binlog')}",
             "-p:DisableTransitiveFrameworkReferenceDownloads=true"],
             verbose=True).run()
 
-    publish_dotnet_app_to_payload("certhelper", os.path.join(args.performance_repo_dir, "src", "tools", "CertHelper", "CertHelper.csproj"))
+    # CertHelper runs before the scenario-wide node reuse setting. On Windows a
+    # reusable node can lock hostfxr.dll when the x64 SDK is replaced with ARM64.
+    publish_dotnet_app_to_payload(
+        "certhelper",
+        os.path.join(args.performance_repo_dir, "src", "tools", "CertHelper", "CertHelper.csproj"),
+        disable_node_reuse=args.is_scenario and args.os_group == "windows" and args.architecture == "arm64")
 
     if args.is_scenario:
         set_environment_variable("DOTNET_ROOT", ci_setup_arguments.install_dir, save_to_pipeline=True)
