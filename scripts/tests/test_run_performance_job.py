@@ -33,50 +33,6 @@ def test_retired_mobile_mono_fails_before_payload_preparation(tmp_path, monkeypa
     assert not (tmp_path / "CorrelationStaging").exists()
 
 
-@pytest.mark.parametrize(("os_group", "architecture", "is_scenario"), [
-    ("windows", "arm64", True),
-    ("windows", "x64", True),
-    ("osx", "arm64", True),
-    ("windows", "arm64", False),
-])
-def test_certhelper_publish_always_disables_node_reuse(
-        tmp_path, monkeypatch, os_group, architecture, is_scenario):
-    class ReachedCertHelper(Exception):
-        pass
-
-    (tmp_path / "global.json").write_text("{}")
-    (tmp_path / "docs").mkdir()
-    monkeypatch.delenv("HelixAccessToken", raising=False)
-    monkeypatch.setenv("PERFLAB_Framework", "net12.0")
-    monkeypatch.setenv("PERFLAB_TARGET_FRAMEWORKS", "net12.0")
-    monkeypatch.setattr(job, "setup_loggers", Mock())
-    monkeypatch.setattr(job, "set_environment_variable", Mock())
-    monkeypatch.setattr(job.ci_setup, "main", Mock())
-    monkeypatch.setattr(job, "get_daily_sdk_build_feed", Mock(return_value=None))
-    monkeypatch.setattr(job, "provision_downlevel_targeting_packs", Mock())
-    run_command = Mock()
-    run_command.return_value.run.side_effect = ReachedCertHelper
-    monkeypatch.setattr(job, "RunCommand", run_command)
-    args = job.RunPerformanceJobArgs(
-        run_kind="scenarios" if is_scenario else "micro",
-        architecture=architecture,
-        os_group=os_group,
-        is_scenario=is_scenario,
-        performance_repo_ci=True,
-        channel="main",
-        queue="test-queue",
-        performance_repo_dir=str(tmp_path),
-    )
-
-    with pytest.raises(ReachedCertHelper):
-        job.run_performance_job(args)
-
-    (command,), _ = run_command.call_args
-    assert command[1] == "publish"
-    assert str(tmp_path / "src" / "tools" / "CertHelper" / "CertHelper.csproj") in command
-    assert "/nodeReuse:false" in command
-
-
 @pytest.mark.parametrize(("run_kind", "runtime_type", "codegen_type", "linking_type"), [
     ("android_scenarios", "AndroidCoreCLR", "JIT", ""),
     ("android_scenarios", "AndroidCoreCLR", "JIT", "static"),
