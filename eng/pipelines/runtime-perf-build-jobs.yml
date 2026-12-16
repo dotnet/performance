@@ -30,6 +30,11 @@ jobs:
       parameters:
         windows_x86: true
           
+  - ${{ if containsValue(parameters.buildType, 'coreclr_arm64_osx') }}:
+    - template: /eng/pipelines/performance/templates/perf-coreclr-build-jobs.yml@${{ parameters.runtimeRepoAlias }}
+      parameters:
+        osx_arm64: true
+
   - ${{ if containsValue(parameters.buildType, 'coreclr_arm64_android') }}:
     - template: /eng/pipelines/performance/templates/perf-coreclr-build-jobs.yml@${{ parameters.runtimeRepoAlias }}
       parameters:
