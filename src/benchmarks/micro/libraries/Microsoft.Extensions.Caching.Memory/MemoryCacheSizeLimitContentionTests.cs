@@ -13,6 +13,9 @@ namespace Microsoft.Extensions.Caching.Memory.Tests
     // Several threads work on one cache at a time, so the size accounting behind a size limit is exercised
     // from all of them at once. The limit is far above anything the benchmark can fill, so a size limited
     // cache must admit every entry it is given and no eviction can be legitimate.
+    //
+    // The workers are created in the iteration setup and held at a barrier, so the timed region is the work
+    // itself and not thread creation, which would put scheduler startup cost inside every measurement.
     [BenchmarkCategory(Categories.Libraries, Categories.NoWASM)]
     public class MemoryCacheSizeLimitContentionTests
     {
@@ -22,18 +25,14 @@ namespace Microsoft.Extensions.Caching.Memory.Tests
         private static readonly MemoryCacheEntryOptions s_options = new MemoryCacheEntryOptions { Size = 1 };
 
         private MemoryCache _cache;
+        private Barrier _barrier;
+        private Task[] _workers;
 
         [Params(1, 2, 4, 8, 16)]
         public int ThreadCount { get; set; }
 
-        [IterationSetup]
-        public void Setup() => _cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = long.MaxValue / 2 });
-
-        [IterationCleanup]
-        public void Cleanup() => _cache.Dispose();
-
-        [Benchmark]
-        public void Set_WithSizeLimit() => Run(static (cache, threadId) =>
+        [IterationSetup(Target = nameof(Set_WithSizeLimit))]
+        public void SetupSet() => CreateWorkers(static (cache, threadId) =>
         {
             for (int i = 0; i < OperationsPerThread; i++)
             {
@@ -41,8 +40,8 @@ namespace Microsoft.Extensions.Caching.Memory.Tests
             }
         });
 
-        [Benchmark]
-        public void SetAndGet_WithSizeLimit() => Run(static (cache, threadId) =>
+        [IterationSetup(Target = nameof(SetAndGet_WithSizeLimit))]
+        public void SetupSetAndGet() => CreateWorkers(static (cache, threadId) =>
         {
             int key = threadId * 97;
             for (int i = 0; i < OperationsPerThread; i++)
@@ -53,8 +52,8 @@ namespace Microsoft.Extensions.Caching.Memory.Tests
             }
         });
 
-        [Benchmark]
-        public void SetSameKey_WithSizeLimit() => Run(static (cache, threadId) =>
+        [IterationSetup(Target = nameof(SetSameKey_WithSizeLimit))]
+        public void SetupSetSameKey() => CreateWorkers(static (cache, threadId) =>
         {
             for (int i = 0; i < OperationsPerThread; i++)
             {
@@ -62,8 +61,8 @@ namespace Microsoft.Extensions.Caching.Memory.Tests
             }
         });
 
-        [Benchmark]
-        public void SetAndRemove_WithSizeLimit() => Run(static (cache, threadId) =>
+        [IterationSetup(Target = nameof(SetAndRemove_WithSizeLimit))]
+        public void SetupSetAndRemove() => CreateWorkers(static (cache, threadId) =>
         {
             int key = threadId * 97;
             for (int i = 0; i < OperationsPerThread; i++)
@@ -74,25 +73,49 @@ namespace Microsoft.Extensions.Caching.Memory.Tests
             }
         });
 
-        private void Run(Action<MemoryCache, int> work)
+        [IterationCleanup]
+        public void Cleanup()
         {
-            using var barrier = new Barrier(ThreadCount);
-            var workers = new Task[ThreadCount];
+            _barrier.Dispose();
+            _cache.Dispose();
+        }
+
+        [Benchmark]
+        public void Set_WithSizeLimit() => Run();
+
+        [Benchmark]
+        public void SetAndGet_WithSizeLimit() => Run();
+
+        [Benchmark]
+        public void SetSameKey_WithSizeLimit() => Run();
+
+        [Benchmark]
+        public void SetAndRemove_WithSizeLimit() => Run();
+
+        private void CreateWorkers(Action<MemoryCache, int> work)
+        {
+            _cache = new MemoryCache(new MemoryCacheOptions { SizeLimit = long.MaxValue / 2 });
+            _barrier = new Barrier(ThreadCount + 1);
+            _workers = new Task[ThreadCount];
             for (int t = 0; t < ThreadCount; t++)
             {
                 int threadId = t;
-                workers[t] = Task.Factory.StartNew(
+                _workers[t] = Task.Factory.StartNew(
                     () =>
                     {
-                        barrier.SignalAndWait();
+                        _barrier.SignalAndWait();
                         work(_cache, threadId);
                     },
                     CancellationToken.None,
                     TaskCreationOptions.LongRunning,
                     TaskScheduler.Default);
             }
+        }
 
-            Task.WaitAll(workers);
+        private void Run()
+        {
+            _barrier.SignalAndWait();
+            Task.WaitAll(_workers);
         }
     }
 }
