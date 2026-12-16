@@ -1,4 +1,5 @@
 using Microsoft.Diagnostics.Tracing;
+using Microsoft.Diagnostics.Tracing.Parsers.Kernel;
 using Microsoft.Diagnostics.Tracing.Session;
 using Reporting;
 using System;
@@ -58,6 +59,8 @@ public class InnerLoopParser : IParser
         var ins = new Dictionary<int, double>();
         double start = -1;
         int? pid = null;
+        // The armed launcher and every process it (transitively) starts, e.g. the app or dev server/gateway child.
+        var processTree = new HashSet<int>();
         var firstRun = new List<List<double>>();
         var secondRun = new List<List<double>>();
         using (var source = new TraceSourceManager(mergeTraceFile))
@@ -65,12 +68,25 @@ public class InnerLoopParser : IParser
 
             source.Kernel.ProcessStart += evt =>
             {
-                if (!pid.HasValue && ParserUtility.MatchProcessStart(evt, source, processName, pids, commandLine))
+                if (!pid.HasValue)
                 {
-                    pid = evt.ProcessID;
-                    start = evt.TimeStampRelativeMSec;
+                    if (ParserUtility.MatchProcessStart(evt, source, processName, pids, commandLine))
+                    {
+                        pid = evt.ProcessID;
+                        start = evt.TimeStampRelativeMSec;
+                        processTree.Clear();
+                        processTree.Add(evt.ProcessID);
+                    }
+                }
+                else if (evt is ProcessTraceData processStart && processTree.Contains(processStart.ParentID))
+                {
+                    processTree.Add(processStart.ProcessID);
                 }
             };
+
+            // Readiness markers are only accepted from the armed process tree, so an unrelated host on the machine
+            // can't end the interval. Kernel parent IDs are only relied on for ETW (Windows) traces.
+            bool IsFromArmedProcessTree(TraceEvent evt) => !source.IsWindows || processTree.Contains(evt.ProcessID);
 
             if (source.IsWindows)
             {
@@ -105,6 +121,7 @@ public class InnerLoopParser : IParser
                 results.Add(evt.TimeStampRelativeMSec - start);
                 pid = null;
                 start = 0;
+                processTree.Clear();
                 if (source.IsWindows)
                 {
                     threadTimes.Add(threadTime);
@@ -117,14 +134,14 @@ public class InnerLoopParser : IParser
                 // The interval ends at whichever comes first: "Hosting started" or ServerReady.
                 source.Source.Dynamic.AddCallbackForProviderEvent("Microsoft-Extensions-Logging", "FormattedMessage", evt =>
                 {
-                    if(evt.PayloadString(5).ToLower() == "hosting started")
+                    if(evt.PayloadString(5).ToLower() == "hosting started" && IsFromArmedProcessTree(evt))
                     {
                         EndInterval(evt);
                     }
                 });
                 source.Source.Dynamic.All += evt =>
                 {
-                    if (IsServerReady(evt))
+                    if (IsServerReady(evt) && IsFromArmedProcessTree(evt))
                     {
                         EndInterval(evt);
                     }
@@ -132,7 +149,7 @@ public class InnerLoopParser : IParser
                 // If the provider's manifest wasn't captured, the event is only dispatched as unhandled.
                 source.Source.UnhandledEvents += evt =>
                 {
-                    if (IsServerReady(evt))
+                    if (IsServerReady(evt) && IsFromArmedProcessTree(evt))
                     {
                         EndInterval(evt);
                     }
