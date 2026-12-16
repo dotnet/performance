@@ -104,7 +104,7 @@ namespace BenchmarkDotNet.Extensions
                               select new { result.Nanoseconds, result.Operations };
 
                 var overheadResults = from result in report.AllMeasurements
-                                      where result.IsOverhead() && result.IterationStage != Engines.IterationStage.Jitting
+                                      where result.IterationMode == Engines.IterationMode.Overhead && result.IterationStage == Engines.IterationStage.Actual
                                       orderby result.LaunchIndex, result.IterationIndex
                                       select new { result.Nanoseconds, result.Operations };
 
