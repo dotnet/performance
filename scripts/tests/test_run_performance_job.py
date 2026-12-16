@@ -33,14 +33,14 @@ def test_retired_mobile_mono_fails_before_payload_preparation(tmp_path, monkeypa
     assert not (tmp_path / "CorrelationStaging").exists()
 
 
-@pytest.mark.parametrize(("os_group", "architecture", "is_scenario", "disable_node_reuse"), [
-    ("windows", "arm64", True, True),
-    ("windows", "x64", True, False),
-    ("osx", "arm64", True, False),
-    ("windows", "arm64", False, False),
+@pytest.mark.parametrize(("os_group", "architecture", "is_scenario"), [
+    ("windows", "arm64", True),
+    ("windows", "x64", True),
+    ("osx", "arm64", True),
+    ("windows", "arm64", False),
 ])
-def test_certhelper_disables_node_reuse_only_for_windows_arm64_scenarios(
-        tmp_path, monkeypatch, os_group, architecture, is_scenario, disable_node_reuse):
+def test_certhelper_publish_always_disables_node_reuse(
+        tmp_path, monkeypatch, os_group, architecture, is_scenario):
     class ReachedCertHelper(Exception):
         pass
 
@@ -74,7 +74,7 @@ def test_certhelper_disables_node_reuse_only_for_windows_arm64_scenarios(
     (command,), _ = run_command.call_args
     assert command[1] == "publish"
     assert str(tmp_path / "src" / "tools" / "CertHelper" / "CertHelper.csproj") in command
-    assert ("/nodeReuse:false" in command) == disable_node_reuse
+    assert "/nodeReuse:false" in command
 
 
 @pytest.mark.parametrize(("run_kind", "runtime_type", "codegen_type", "linking_type"), [
