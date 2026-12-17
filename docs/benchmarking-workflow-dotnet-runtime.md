@@ -44,13 +44,41 @@ If you are not familiar with BenchmarkDotNet or this repository you should read 
 
 To learn more about designing benchmarks, please read [Microbenchmark Design Guidelines](./microbenchmark-design-guidelines.md).
 
-The shared `eng/pipelines/runtime-slow-perf-jobs.yml` and
-`eng/pipelines/runtime-wasm-perf-jobs.yml` templates accept `runMono: false` to
-disable their Mono jobs. The default is `true` to preserve existing callers,
-including runtime release branches. The slow template also disables the
-corresponding ARM64 Mono builds while retaining CoreCLR jobs. The WASM template
-skips the Mono-only `non-v8` build when disabled; runtime owns the build flavors
-for the retained `v8` profile. These controls do not remove manual Mono support.
+Main no longer queues obsolete pre-.NET 10 SDK-channel jobs or generates their
+downlevel SDK scenario work items. Repo-owned benchmark defaults and the shared harness now
+require .NET 10 or later. Explicit .NET 10/11 channels remain available; main
+continues to select .NET 12 for desktop/browser and .NET 11 for mobile.
+
+**Separate follow-up:** add regular .NET 10 and .NET 11 runs and coverage,
+analogous to the former .NET 8 and .NET 9 runs. This retirement does not add
+those automatic matrix legs, schedules, or live jobs; explicit 10/11 support
+is retained to enable that rollout.
+
+The `net472` ChannelMap identity and its SDK 10 acquisition are retained.
+The separate `net48` Full Framework/LTS-SDK mapping is also unchanged.
+These are not obsolete .NET Core runtime channels. Structural API guards,
+netstandard library targets, and historical result-key parsing remain for
+their distinct compilation and data-compatibility purposes.
+
+For an old-target reproduction, use a separate checkout of the pre-retirement
+commit `387a666faaf7c64e6294293427a97b5828bb91af` or the appropriate historical
+release source. Historical reports and result-key parsing remain available.
+This source change takes effect when a pipeline adopts the updated main source;
+it does not cancel queued work or alter external pipeline UI schedules, resource
+refs, or producer repositories. Reproducing an old source checkout alone does
+not change those live definitions.
+
+The shared `eng/pipelines/runtime-wasm-perf-jobs.yml` template accepts `runMono`
+to control its Mono jobs and defaults it to `false`. Callers targeting
+dotnet/runtime 11.0 and earlier must explicitly pass `runMono: true`. The
+template skips the Mono-only `non-v8` build when disabled; runtime owns the
+build flavors for the retained `v8` profile. This control does not remove manual
+Mono support.
+
+Runtime sample-app scenarios support Android CoreCLR and iOS CoreCLR/NativeAOT.
+Mobile Mono scenarios and the Mono-only iOS LLVM option are no longer supported.
+Desktop/browser Mono, versioned .NET channels, and MAUI workload scenarios are
+unaffected.
 
 For CoreCLR (including R2R-interpreter) and Mono benchmark jobs,
 `scripts/run_performance_job.py` prepares downlevel reference packs before
@@ -209,6 +237,18 @@ This would produce `/path/to/dotnet/runtime/artifacts/bin/dotnet-latest`, which 
 #### Install v8 engine
 
 Make sure you have the v8 engine installed and in the PATH. Follow the installation [instructions](https://github.com/dotnet/runtime/tree/main/src/mono/browser#installation-of-javascript-engines) if you don't have v8 installed.
+
+For Helix Mono and CoreCLR WASM jobs on APT-based Linux workers,
+`scripts/run_performance_job.py` installs Node.js 24 LTS from the NodeSource
+24.x feed, matching the Node.js line used by the Helix WebAssembly images.
+Preparation checks the active Node.js binary before running npm/jsvu and fails
+unless it is a stable 24.x release at least **24.22.1**, the patched baseline in
+the [October 2026 Node.js security release](https://nodejs.org/en/blog/vulnerability/october-2026-security-releases).
+Newer 24.x patches are accepted; stale packages or an older Node.js earlier on
+`PATH` cannot silently pass. Azure Linux continues to use its existing `tdnf`
+package setup. Node.js only prepares the requested V8 engine: the selected V8
+version, work-item-local jsvu installation, and WASM runtime/package selection
+are unchanged.
 
 #### Run the benchmarks with the interpreter
 
@@ -420,7 +460,7 @@ RunArch='x64'
 
 # Create mono dotnet
 mkdir -p $RunDir/artifacts/dotnet-mono
-$RunDir/build.sh -subset libs.pretest -configuration release -ci -arch $RunArch -testscope innerloop /p:RuntimeArtifactsPath=$RunDir/artifacts/bin/mono/$RunOS.$RunArch.Release /p:RuntimeFlavor=mono
+$RunDir/build.sh -subset libs.pretest -configuration release -ci -arch $RunArch -testscope innerloop /p:RuntimeFlavor=mono
 cp $RunDir/artifacts/bin/runtime/net11.0-$RunOS-Release-$RunArch/* $RunDir/artifacts/bin/testhost/net11.0-$RunOS-Release-$RunArch/shared/Microsoft.NETCore.App/11.0.0 -rf
 cp $RunDir/artifacts/bin/testhost/net11.0-$RunOS-Release-$RunArch/* $RunDir/artifacts/dotnet-mono -r
 cp $RunDir/artifacts/bin/coreclr/$RunOS.$RunArch.Release/corerun $RunDir/artifacts/dotnet-mono/shared/Microsoft.NETCore.App/11.0.0/corerun
@@ -461,7 +501,7 @@ RunArch='x64'
 
 # Create mono dotnet
 mkdir -p $RunDir/artifacts/dotnet-mono
-$RunDir/build.sh -subset libs.pretest -configuration release -ci -arch $RunArch -testscope innerloop /p:RuntimeArtifactsPath=$RunDir\artifacts\bin\mono\$RunOS.$RunArch.Release /p:RuntimeFlavor=mono
+$RunDir/build.sh -subset libs.pretest -configuration release -ci -arch $RunArch -testscope innerloop /p:RuntimeFlavor=mono
 xcopy $RunDir\artifacts\bin\runtime\net11.0-$RunOS-Release-$RunArch\ $RunDir\artifacts\bin\testhost\net11.0-$RunOS-Release-$RunArch\shared\Microsoft.NETCore.App\11.0.0\ /e /y
 xcopy $RunDir\artifacts\bin\testhost\net11.0-$RunOS-Release-$RunArch\ $RunDir\artifacts\dotnet-mono\ /e /y
 xcopy $RunDir\artifacts\bin\coreclr\$RunOS.$RunArch.Release\corerun $RunDir\artifacts\dotnet-mono\shared\Microsoft.NETCore.App\11.0.0\corerun /y
@@ -512,7 +552,7 @@ RunArch='x64'
 
 # Create mono dotnet
 mkdir -p $RunDir/artifacts/dotnet-mono
-$RunDir/build.sh -subset libs.pretest -configuration release -ci -arch $RunArch -testscope innerloop /p:RuntimeArtifactsPath=$RunDir/artifacts/bin/mono/$RunOS.$RunArch.Release /p:RuntimeFlavor=mono
+$RunDir/build.sh -subset libs.pretest -configuration release -ci -arch $RunArch -testscope innerloop /p:RuntimeFlavor=mono
 cp $RunDir/artifacts/bin/runtime/net11.0-$RunOS-Release-$RunArch/* $RunDir/artifacts/bin/testhost/net11.0-$RunOS-Release-$RunArch/shared/Microsoft.NETCore.App/11.0.0 -rf
 cp $RunDir/artifacts/bin/testhost/net11.0-$RunOS-Release-$RunArch/* $RunDir/artifacts/dotnet-mono -r
 cp $RunDir/artifacts/bin/coreclr/$RunOS.$RunArch.Release/corerun $RunDir/artifacts/dotnet-mono/shared/Microsoft.NETCore.App/11.0.0/corerun
@@ -550,7 +590,7 @@ RunArch='x64'
 
 # Create mono dotnet
 mkdir -p $RunDir/artifacts/dotnet-mono
-$RunDir/build.sh -subset libs.pretest -configuration release -ci -arch $RunArch -testscope innerloop /p:RuntimeArtifactsPath=$RunDir\artifacts\bin\mono\$RunOS.$RunArch.Release /p:RuntimeFlavor=mono
+$RunDir/build.sh -subset libs.pretest -configuration release -ci -arch $RunArch -testscope innerloop /p:RuntimeFlavor=mono
 xcopy $RunDir\artifacts\bin\runtime\net11.0-$RunOS-Release-$RunArch\ $RunDir\artifacts\bin\testhost\net11.0-$RunOS-Release-$RunArch\shared\Microsoft.NETCore.App\11.0.0\ /e /y
 xcopy $RunDir\artifacts\bin\testhost\net11.0-$RunOS-Release-$RunArch\ $RunDir\artifacts\dotnet-mono\ /e /y
 xcopy $RunDir\artifacts\bin\coreclr\$RunOS.$RunArch.Release\corerun $RunDir\artifacts\dotnet-mono\shared\Microsoft.NETCore.App\11.0.0\corerun /y
@@ -661,7 +701,7 @@ If profiling using the `--profiler ETW` is not enough, you should use a differen
 
 BenchmarkDotNet has some extra features that might be useful when doing performance investigation:
 
-- You can run the benchmarks against [multiple Runtimes](./benchmarkdotnet.md#Multiple-Runtimes). It can be very useful when the regression has been introduced between .NET Core releases, for example: between net8.0 and net11.0.
+- You can run the benchmarks against [multiple Runtimes](./benchmarkdotnet.md#Multiple-Runtimes). It can be very useful when the regression has been introduced between .NET Core releases, for example: between net10.0 and net11.0.
 - You can run the benchmarks using provided [dotnet cli](./benchmarkdotnet.md#dotnet-cli). You can download few dotnet SDKs, unzip them and just run the benchmarks to spot the version that has introduced the regression to narrow down your investigation.
 - You can run the benchmarks using few [CoreRuns](./benchmarkdotnet.md#CoreRun). You can build the latest [dotnet/runtime](https://github.com/dotnet/runtime) in Release, create a copy of the folder with CoreRun and use git to checkout an older commit. Then rebuild [dotnet/runtime](https://github.com/dotnet/runtime) and run the benchmarks against the old and new builds. This can narrow down your investigation to the commit that has introduced the bug.
 

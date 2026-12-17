@@ -20,7 +20,7 @@ from performance.common import RunCommand, get_machine_architecture
 from performance.logger import setup_loggers
 
 # Assumptions: We are only testing this Performance repo, should allow single run or multiple runs
-# For dotnet_version based runs, use the benchmarks_monthly .py script instead
+# For explicit SDK versions, use benchmarks_ci.py --dotnet-versions instead.
 # Verify the input commands
 # What are supported default cases: MonoJIT, MonoInterpreter, MonoAOTLLVM, Corerun, WasmInterpreter etc.
 
@@ -174,7 +174,7 @@ def generate_all_runtype_dependencies(parsed_args: Namespace, repo_path: str, co
 
         if force_regenerate or not os.path.exists(artifact_mono_interpreter) or not os.path.exists(artifact_mono_jit):
             build_runtime_dependency(parsed_args, repo_path, "clr+mono+libs")
-            build_runtime_dependency(parsed_args, repo_path, "libs.pretest", additional_args=['-testscope', 'innerloop', '/p:RuntimeFlavor=mono', f"/p:RuntimeArtifactsPath={os.path.join(repo_path, 'artifacts', 'bin', 'mono', f'{parsed_args.os}.{parsed_args.architecture}.Release')}"])
+            build_runtime_dependency(parsed_args, repo_path, "libs.pretest", additional_args=['-testscope', 'innerloop', '/p:RuntimeFlavor=mono'])
 
             # Get the dotnet version from the currently checked out runtimes Versions.props file (we assume that it exists)
             versions_props_path = os.path.join(repo_path, "eng", "Versions.props")
@@ -534,7 +534,7 @@ def add_arguments(parser: ArgumentParser):
     parser.add_argument('--architecture', choices=['x64', 'x86', 'arm64', 'arm'], default=get_machine_architecture(), help='Specifies the SDK processor architecture')
     parser.add_argument('--os', choices=['windows', 'linux', 'osx'], default=get_default_os(), help='Specifies the operating system of the system. Darwin is OSX.')
     parser.add_argument('--filter', type=str, nargs='+', help='Specifies the benchmark filter to pass to BenchmarkDotNet')
-    parser.add_argument('-f', '--framework', choices=ChannelMap.get_supported_frameworks(), default='net9.0', help='The target framework used to build the microbenchmarks.') # Can and should this accept multiple frameworks?
+    parser.add_argument('-f', '--framework', choices=ChannelMap.get_supported_frameworks(), default='net10.0', help='The target framework used to build the microbenchmarks.') # Can and should this accept multiple frameworks?
     parser.add_argument('--csproj', type=str, default=os.path.join("..", "src", "benchmarks", "micro", "MicroBenchmarks.csproj"), help='The path to the csproj file to run benchmarks against.')
     parser.add_argument('--mono-libclang-path', type=str, help='The full path to the clang compiler to use for the benchmarks. e.g. "/usr/local/lib/libclang.so.16", used for "MonoLibClang" build property.')
     parser.add_argument('--wasm-engine-path', type=str, help='The full path to the wasm engine to use for the benchmarks. e.g. /usr/local/bin/v8') # TODO: Setup required arguments

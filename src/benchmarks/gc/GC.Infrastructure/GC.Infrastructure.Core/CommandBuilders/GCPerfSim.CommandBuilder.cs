@@ -13,6 +13,10 @@ namespace GC.Infrastructure.Core.CommandBuilders
         {
             string commandArgs = string.Empty;
             string processName = corerunOverride.Path;
+            if (processName != null && Directory.Exists(processName))
+            {
+                processName = Path.Combine(processName, OperatingSystem.IsWindows() ? "corerun.exe" : "corerun");
+            }
 
             Dictionary<string, string> parameters = new();
             foreach (var p in configuration.gcperfsim_configurations.Parameters)
@@ -84,7 +88,7 @@ namespace GC.Infrastructure.Core.CommandBuilders
                 keyValueArgsList.AddRange(
                     ServerRunCommandBuilder.GenerateKeyValuePairListForTrace(configuration.TraceConfigurations.Type, tracePath, os));
                 keyValueArgsList.AddRange(
-                    ServerRunCommandBuilder.GenerateKeyValuePairListForFramework("net8.0"));
+                    ServerRunCommandBuilder.GenerateKeyValuePairListForFramework("net10.0"));
             }
 
             // Upload corerun or Core_Root

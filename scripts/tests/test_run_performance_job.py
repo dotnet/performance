@@ -12,6 +12,85 @@ import scripts.run_performance_job as job
 from scripts.run_performance_job import APT_LOCK_TIMEOUT_OPTION, get_bdn_arguments, get_pre_commands
 
 
+@pytest.mark.parametrize("runtime_type", ["AndroidMono", "iOSMono"])
+def test_retired_mobile_mono_fails_before_payload_preparation(tmp_path, monkeypatch, runtime_type):
+    monkeypatch.setattr(job, "setup_loggers", Mock())
+    copy_payload = Mock()
+    monkeypatch.setattr(job.shutil, "copytree", copy_payload)
+    args = job.RunPerformanceJobArgs(
+        run_kind="android_scenarios" if runtime_type == "AndroidMono" else "ios_scenarios",
+        runtime_type=runtime_type,
+        architecture="arm64",
+        os_group="osx",
+        performance_repo_dir=str(tmp_path),
+        queue="test-queue",
+    )
+
+    with pytest.raises(ValueError, match=f"{runtime_type} performance scenarios are no longer supported"):
+        job.run_performance_job(args)
+
+    copy_payload.assert_not_called()
+    assert not (tmp_path / "CorrelationStaging").exists()
+
+
+@pytest.mark.parametrize(("run_kind", "runtime_type", "codegen_type", "linking_type"), [
+    ("android_scenarios", "AndroidCoreCLR", "JIT", ""),
+    ("android_scenarios", "AndroidCoreCLR", "JIT", "static"),
+    ("android_scenarios", "AndroidCoreCLR", "R2R", ""),
+    ("ios_scenarios", "iOSCoreCLR", "Interpreter", ""),
+    ("ios_scenarios", "iOSCoreCLR", "R2R", ""),
+    ("ios_scenarios", "iOSNativeAOT", "NativeAOT", ""),
+])
+def test_mobile_coreclr_result_configurations_are_preserved(
+        run_kind, runtime_type, codegen_type, linking_type):
+    configurations = job.get_run_configurations(
+        run_kind=run_kind,
+        runtime_type=runtime_type,
+        codegen_type=codegen_type,
+        linking_type=linking_type,
+        runtime_flavor="coreclr",
+        ios_strip_symbols=True,
+    )
+
+    expected = {
+        "CompilationMode": "Tiered",
+        "RunKind": run_kind,
+        "CodegenType": codegen_type,
+        "RuntimeType": "coreclr",
+    }
+    if run_kind == "android_scenarios":
+        expected["LinkingType"] = linking_type
+    else:
+        expected["iOSStripSymbols"] = "True"
+    assert configurations == expected
+
+
+@pytest.mark.parametrize("run_kind", ["android_scenarios", "ios_scenarios"])
+def test_runtime_sample_app_result_configuration_rejects_mono(run_kind):
+    with pytest.raises(ValueError, match="only support CoreCLR"):
+        job.get_run_configurations(
+            run_kind=run_kind,
+            runtime_type="AndroidMono" if run_kind == "android_scenarios" else "iOSMono",
+            codegen_type="AOT",
+            runtime_flavor="mono",
+        )
+
+
+@pytest.mark.parametrize("run_kind", ["maui_scenarios_android", "maui_scenarios_ios"])
+def test_maui_mono_result_configuration_is_unchanged(run_kind):
+    assert job.get_run_configurations(
+        run_kind=run_kind,
+        runtime_type="coreclr",
+        codegen_type="AOT",
+        runtime_flavor="mono",
+    ) == {
+        "CompilationMode": "Tiered",
+        "RunKind": run_kind,
+        "CodegenType": "AOT",
+        "RuntimeType": "mono",
+    }
+
+
 @pytest.mark.parametrize("os_group", ["windows", "linux"])
 @pytest.mark.parametrize(("framework", "runtime"), [
     ("net11.0", "r2r11_0"), ("net12.0", "r2r12_0"),
@@ -36,6 +115,29 @@ def test_r2r_interpreter_matches_target_and_preserves_toolchain(os_group, framew
     assert arguments[arguments.index("--aotcompilerpath") + 1] == prefix + "crossgen2"
 
 
+@pytest.mark.parametrize(("os_group", "queue"), [
+    ("windows", "Windows.11.Amd64.Wombat.Perf"),
+    ("linux", "AzureLinux.3.Amd64.Wombat.Perf"),
+])
+def test_wombat_logical_machine_maps_to_its_own_queue(os_group, queue):
+    assert job.logical_machine_to_queue("perfwombat", True, os_group, "x64") == queue
+
+
+@pytest.mark.parametrize(("os_group", "internal", "queue", "os_distro"), [
+    ("linux", True, "AzureLinux.3.Amd64.Wombat.Perf", "azurelinux"),
+    ("linux", False, "Ubuntu.2204.Amd64.Open", "ubuntu"),
+    ("windows", False, "Windows.10.Amd64.ClientRS4.DevEx.15.8.Open", None),
+])
+def test_os_distro_follows_the_resolved_queue(os_group, internal, queue, os_distro):
+    args = job.RunPerformanceJobArgs(
+        run_kind="micro", architecture="x64", os_group=os_group, performance_repo_dir=".",
+        logical_machine="perfwombat", os_distro="azurelinux", internal=internal)
+
+    job.resolve_queue(args)
+
+    assert (args.queue, args.os_distro) == (queue, os_distro)
+
+
 def test_r2r_interpreter_requires_an_explicit_framework():
     with pytest.raises(ValueError, match="target framework is required"):
         get_bdn_arguments(
@@ -56,7 +158,7 @@ def get_generated_apt_commands(*, internal: bool, runtime_type: str) -> list[str
         codegen_type="jit",
         build_config="Release",
         v8_version="12.0.0",
-        wasm_local_package_version="11.0.0-ci" if runtime_type == "wasm_coreclr" else None,
+        wasm_local_package_version="12.0.0-ci" if runtime_type == "wasm_coreclr" else None,
     )
 
     return [
@@ -105,6 +207,57 @@ def test_generated_prerequisites_do_not_poll_dpkg_lock():
     assert "Waiting for dpkg" not in prerequisites
 
 
+@pytest.mark.parametrize("internal", [False, True])
+@pytest.mark.parametrize("runtime_type", ["wasm", "wasm_coreclr"])
+def test_wasm_nodesource_setup_requires_patched_node_24(internal, runtime_type):
+    pre_commands = get_pre_commands(
+        os_group="linux",
+        os_distro="ubuntu",
+        internal=internal,
+        runtime_type=runtime_type,
+        codegen_type="wasm",
+        build_config="Release",
+        v8_version="15.1.206",
+        wasm_local_package_version="11.0.0-ci" if runtime_type == "wasm_coreclr" else None,
+    )
+    prerequisites = next(command for command in pre_commands if "export NODE_MAJOR=" in command)
+    node_install = job.apt_command("install nodejs -y")
+    npm_install = "npm install --prefix $HELIX_WORKITEM_ROOT jsvu -g"
+
+    assert "export NODE_MAJOR=24 && " in prerequisites
+    assert "https://deb.nodesource.com/node_$NODE_MAJOR.x nodistro main" in prerequisites
+    assert prerequisites.index(node_install) < prerequisites.index("node -e ") < prerequisites.index(npm_install)
+    assert "Node.js >= 24.22.1 in the 24.x line is required" in prerequisites
+    # Helix rewrites '\' to '/' in Unix pre-commands, which corrupted the Node check regex.
+    assert "\\" not in prerequisites
+    assert f"{npm_install} && $HELIX_WORKITEM_ROOT/bin/jsvu --os=linux64 v8@15.1.206" in prerequisites
+    assert "export V8_ENGINE_PATH=~/.jsvu/bin/v8-15.1.206" in prerequisites
+    assert "${V8_ENGINE_PATH} -e 'console.log(`V8 version: ${this.version()}`)'" in prerequisites
+    assert prerequisites.endswith(" || export PERF_PREREQS_INSTALL_FAILED=1")
+
+
+@pytest.mark.parametrize("runtime_type", ["wasm", "wasm_coreclr"])
+def test_wasm_node_upgrade_preserves_azurelinux_setup(runtime_type):
+    pre_commands = get_pre_commands(
+        os_group="linux",
+        os_distro="azurelinux",
+        internal=False,
+        runtime_type=runtime_type,
+        codegen_type="wasm",
+        build_config="Release",
+        v8_version="15.1.206",
+        wasm_local_package_version="11.0.0-ci" if runtime_type == "wasm_coreclr" else None,
+    )
+    prerequisites = "\n".join(pre_commands)
+
+    assert "sudo tdnf -y install ca-certificates curl gnupg nodejs npm" in prerequisites
+    assert "$HELIX_WORKITEM_ROOT/bin/jsvu --os=linux64 v8@15.1.206" in prerequisites
+    assert "export V8_ENGINE_PATH=~/.jsvu/bin/v8-15.1.206" in prerequisites
+    assert "nodesource" not in prerequisites
+    assert "node -e " not in prerequisites
+    assert "sudo apt" not in prerequisites
+
+
 def test_linux_prerequisite_failure_remains_failed_after_health_check():
     pre_commands = get_pre_commands(
         os_group="linux",
@@ -128,35 +281,35 @@ def targeting_pack_payload(tmp_path, monkeypatch):
     harness = payload / "src" / "harness" / "BenchmarkDotNet.Extensions"
     harness.mkdir(parents=True)
     (harness / "BenchmarkDotNet.Extensions.csproj").write_text(
-        "<Project><PropertyGroup><TargetFramework>net8.0</TargetFramework>"
+        "<Project><PropertyGroup><TargetFramework>net10.0</TargetFramework>"
         "</PropertyGroup></Project>")
     dotnet_root = payload / "tools" / "dotnet" / "x64"
-    sdk_path = dotnet_root / "sdk" / "11.0.100"
+    sdk_path = dotnet_root / "sdk" / "12.0.100"
     sdk_path.mkdir(parents=True)
     bundled_versions = ET.Element("Project")
     items = ET.SubElement(bundled_versions, "ItemGroup")
-    for framework in ("net8.0", "net9.0", "net11.0"):
+    for framework in ("net10.0", "net11.0", "net12.0"):
         for package in job.TARGETING_PACK_COMPONENTS:
             ET.SubElement(items, "KnownFrameworkReference", {
                 "Include": package.removesuffix(".Ref"),
                 "TargetFramework": framework,
                 "TargetingPackName": package,
-                "TargetingPackVersion": "8.0.33",
+                "TargetingPackVersion": "10.0.33",
             })
     ET.ElementTree(bundled_versions).write(
         sdk_path / "Microsoft.NETCoreSdk.BundledVersions.props")
     monkeypatch.setattr(job.dotnet, "get_base_path", Mock(return_value=str(sdk_path)))
 
     versions = {
-        "net8.0": {
-            "Microsoft.NETCore.App.Ref": "8.0.32",
-            "Microsoft.AspNetCore.App.Ref": "8.0.31",
-            "Microsoft.WindowsDesktop.App.Ref": "8.0.30",
+        "net10.0": {
+            "Microsoft.NETCore.App.Ref": "10.0.32",
+            "Microsoft.AspNetCore.App.Ref": "10.0.31",
+            "Microsoft.WindowsDesktop.App.Ref": "10.0.30",
         },
-        "net9.0": {
-            "Microsoft.NETCore.App.Ref": "9.0.21",
-            "Microsoft.AspNetCore.App.Ref": "9.0.20",
-            "Microsoft.WindowsDesktop.App.Ref": "9.0.19",
+        "net11.0": {
+            "Microsoft.NETCore.App.Ref": "11.0.21",
+            "Microsoft.AspNetCore.App.Ref": "11.0.20",
+            "Microsoft.WindowsDesktop.App.Ref": "11.0.19",
         },
     }
 
@@ -225,34 +378,34 @@ def targeting_pack_payload(tmp_path, monkeypatch):
 
 def test_released_targeting_packs_use_latest_stable_component_versions(targeting_pack_payload):
     versions = job.get_released_targeting_pack_versions(
-        "net8.0", set(targeting_pack_payload.versions["net8.0"]))
+        "net10.0", set(targeting_pack_payload.versions["net10.0"]))
 
-    assert versions == targeting_pack_payload.versions["net8.0"]
+    assert versions == targeting_pack_payload.versions["net10.0"]
 
 
 @pytest.mark.parametrize("os_group", ["windows", "linux"])
 def test_downlevel_targeting_packs_are_staged_once_without_changing_current_packs(
         targeting_pack_payload, os_group):
     state = targeting_pack_payload
-    current_pack = state.dotnet_root / "packs" / "Microsoft.NETCore.App.Ref" / "11.0.0"
+    current_pack = state.dotnet_root / "packs" / "Microsoft.NETCore.App.Ref" / "12.0.0"
     current_pack.mkdir(parents=True)
     (current_pack / "marker").write_text("daily")
 
     job.provision_downlevel_targeting_packs(
-        str(state.payload), str(state.dotnet_root), "net11.0", os_group)
+        str(state.payload), str(state.dotnet_root), "net12.0", os_group)
 
-    expected = dict(state.versions["net8.0"])
+    expected = dict(state.versions["net10.0"])
     if os_group != "windows":
         del expected["Microsoft.WindowsDesktop.App.Ref"]
     for package, version in expected.items():
         assert (state.dotnet_root / "packs" / package / version /
-                "ref" / "net8.0" / "Reference.dll").is_file()
+                "ref" / "net10.0" / "Reference.dll").is_file()
     overrides = ET.parse(state.payload / "eng" / "DownlevelTargetingPacks.props")
     metadata = overrides.findall(".//TargetingPackVersion")
     assert len(metadata) == len(expected)
     for item in metadata:
-        assert "'net8.0'" in item.get("Condition")
-        assert "'net11.0'" not in item.get("Condition")
+        assert "'net10.0'" in item.get("Condition")
+        assert "'net12.0'" not in item.get("Condition")
     assert {item.text for item in metadata} == set(expected.values())
     assert (current_pack / "marker").read_text() == "daily"
     assert state.requests.call_count == 1
@@ -263,7 +416,7 @@ def test_multiple_downlevel_frameworks_share_one_restore(targeting_pack_payload)
     state = targeting_pack_payload
 
     job.provision_downlevel_targeting_packs(
-        str(state.payload), str(state.dotnet_root), "net9.0", "windows")
+        str(state.payload), str(state.dotnet_root), "net11.0", "windows")
 
     downloads = list(state.restored_projects[0].iter("PackageDownload"))
     assert len(downloads) == 3
@@ -271,7 +424,7 @@ def test_multiple_downlevel_frameworks_share_one_restore(targeting_pack_payload)
         name = package.get("Include")
         assert set(package.get("Version").split(";")) == {
             f"[{state.versions[framework][name]}]"
-            for framework in ("net8.0", "net9.0")
+            for framework in ("net10.0", "net11.0")
         }
     assert state.requests.call_count == 2
     assert state.commands.call_count == 1
@@ -285,12 +438,12 @@ def test_multiple_downlevel_frameworks_share_one_restore(targeting_pack_payload)
 def test_worker_sdk_reinstall_preserves_staged_reference_packs(
         targeting_pack_payload, monkeypatch, architecture, stage_packs):
     state = targeting_pack_payload
-    current_pack = state.dotnet_root / "packs" / "Microsoft.NETCore.App.Ref" / "11.0.0"
+    current_pack = state.dotnet_root / "packs" / "Microsoft.NETCore.App.Ref" / "12.0.0"
     current_pack.mkdir(parents=True)
     (current_pack / "architecture").write_text("x64")
     if stage_packs:
         job.provision_downlevel_targeting_packs(
-            str(state.payload), str(state.dotnet_root), "net11.0", "windows")
+            str(state.payload), str(state.dotnet_root), "net12.0", "windows")
 
     worker_sdk = state.dotnet_root.with_name(architecture)
     if worker_sdk != state.dotnet_root:
@@ -303,7 +456,7 @@ def test_worker_sdk_reinstall_preserves_staged_reference_packs(
 
     def install(**kwargs):
         worker_sdk.mkdir(parents=True)
-        native_pack = worker_sdk / "packs" / "Microsoft.NETCore.App.Ref" / "11.0.0"
+        native_pack = worker_sdk / "packs" / "Microsoft.NETCore.App.Ref" / "12.0.0"
         native_pack.mkdir(parents=True)
         (native_pack / "architecture").write_text(kwargs["architecture"])
         monkeypatch.setenv("DOTNET_ROOT", str(worker_sdk))
@@ -311,15 +464,15 @@ def test_worker_sdk_reinstall_preserves_staged_reference_packs(
     monkeypatch.setattr(benchmarks_ci.dotnet, "install", install)
     benchmarks_ci.init_tools(
         architecture=architecture,
-        dotnet_versions=["11.0.100"],
-        target_framework_monikers=["net11.0"],
+        dotnet_versions=["12.0.100"],
+        target_framework_monikers=["net12.0"],
         verbose=False)
 
     assert not (worker_sdk / "producer-sdk").exists()
-    assert (worker_sdk / "packs" / "Microsoft.NETCore.App.Ref" / "11.0.0" /
+    assert (worker_sdk / "packs" / "Microsoft.NETCore.App.Ref" / "12.0.0" /
             "architecture").read_text() == architecture
-    for package, version in state.versions["net8.0"].items():
-        reference = worker_sdk / "packs" / package / version / "ref" / "net8.0" / "Reference.dll"
+    for package, version in state.versions["net10.0"].items():
+        reference = worker_sdk / "packs" / package / version / "ref" / "net10.0" / "Reference.dll"
         if stage_packs:
             assert reference.read_bytes() == b"reference"
         else:
@@ -328,12 +481,12 @@ def test_worker_sdk_reinstall_preserves_staged_reference_packs(
 
 def test_current_framework_needs_no_downlevel_override(targeting_pack_payload, monkeypatch):
     state = targeting_pack_payload
-    sdk_path = state.sdk_path.with_name("8.0.426")
+    sdk_path = state.sdk_path.with_name("10.0.426")
     state.sdk_path.rename(sdk_path)
     monkeypatch.setattr(job.dotnet, "get_base_path", Mock(return_value=str(sdk_path)))
 
     job.provision_downlevel_targeting_packs(
-        str(state.payload), str(state.dotnet_root), "net8.0", "windows")
+        str(state.payload), str(state.dotnet_root), "net10.0", "windows")
 
     state.requests.assert_not_called()
     state.commands.assert_not_called()
@@ -343,12 +496,12 @@ def test_current_framework_needs_no_downlevel_override(targeting_pack_payload, m
 def test_unshipped_downlevel_framework_keeps_sdk_packs(targeting_pack_payload):
     state = targeting_pack_payload
     state.requests.side_effect = lambda *args, **kwargs: io.BytesIO(json.dumps({
-        "channel-version": "8.0", "support-phase": "preview",
-        "releases": [{"runtime": {"version": "8.0.0-rc.2"}}],
+        "channel-version": "10.0", "support-phase": "preview",
+        "releases": [{"runtime": {"version": "10.0.0-rc.2"}}],
     }).encode())
 
     job.provision_downlevel_targeting_packs(
-        str(state.payload), str(state.dotnet_root), "net11.0", "windows")
+        str(state.payload), str(state.dotnet_root), "net12.0", "windows")
 
     state.commands.assert_not_called()
     assert not (state.payload / "eng" / "DownlevelTargetingPacks.props").exists()
@@ -357,13 +510,13 @@ def test_unshipped_downlevel_framework_keeps_sdk_packs(targeting_pack_payload):
 def test_missing_released_component_fails_instead_of_using_daily_packs(targeting_pack_payload):
     state = targeting_pack_payload
     state.requests.side_effect = lambda *args, **kwargs: io.BytesIO(json.dumps({
-        "channel-version": "8.0", "support-phase": "active",
-        "releases": [{"runtime": {"version": "8.0.32"}}],
+        "channel-version": "10.0", "support-phase": "active",
+        "releases": [{"runtime": {"version": "10.0.32"}}],
     }).encode())
 
     with pytest.raises(ValueError, match="No publicly released Microsoft.AspNetCore.App.Ref"):
         job.provision_downlevel_targeting_packs(
-            str(state.payload), str(state.dotnet_root), "net11.0", "windows")
+            str(state.payload), str(state.dotnet_root), "net12.0", "windows")
 
     state.commands.assert_not_called()
 
@@ -375,7 +528,7 @@ def test_missing_restored_pack_fails_before_writing_overrides(targeting_pack_pay
 
     with pytest.raises(ValueError, match="NuGet did not restore"):
         job.provision_downlevel_targeting_packs(
-            str(state.payload), str(state.dotnet_root), "net11.0", "windows")
+            str(state.payload), str(state.dotnet_root), "net12.0", "windows")
 
     assert not (state.payload / "eng" / "DownlevelTargetingPacks.props").exists()
 
@@ -387,18 +540,18 @@ def test_ignored_sdk_override_fails_payload_preparation(
     state.selection.side_effect = None
     selections = [{
         "NuGetPackageId": "Microsoft.NETCore.App.Ref",
-        "NuGetPackageVersion": "8.0.33",
+        "NuGetPackageVersion": "10.0.33",
     }]
     if include_valid_profile:
         selections.extend({
             "NuGetPackageId": package, "NuGetPackageVersion": version,
             "PackageDirectory": str(state.dotnet_root / "packs" / package / version),
-        } for package, version in state.versions["net8.0"].items())
+        } for package, version in state.versions["net10.0"].items())
     state.selection.return_value = json.dumps({"Items": {"TargetingPack": selections}})
 
     with pytest.raises(ValueError, match="did not honor.*override"):
         job.provision_downlevel_targeting_packs(
-            str(state.payload), str(state.dotnet_root), "net11.0", "windows")
+            str(state.payload), str(state.dotnet_root), "net12.0", "windows")
 
 
 def test_sdk_must_locate_staged_packs(targeting_pack_payload):
@@ -406,9 +559,101 @@ def test_sdk_must_locate_staged_packs(targeting_pack_payload):
     state.selection.side_effect = None
     state.selection.return_value = json.dumps({"Items": {"TargetingPack": [
         {"NuGetPackageId": package, "NuGetPackageVersion": version}
-        for package, version in state.versions["net8.0"].items()
+        for package, version in state.versions["net10.0"].items()
     ]}})
 
     with pytest.raises(ValueError, match="could not locate staged"):
         job.provision_downlevel_targeting_packs(
-            str(state.payload), str(state.dotnet_root), "net11.0", "windows")
+            str(state.payload), str(state.dotnet_root), "net12.0", "windows")
+
+def test_untraced_msbuild_prerequisites_do_not_modify_lttng():
+    commands = get_pre_commands(
+        os_group="linux", os_distro="ubuntu", internal=True, runtime_type="coreclr",
+        codegen_type="jit", build_config="Release", v8_version="",
+        use_legacy_trace=False)
+    assert "lttng" not in "\n".join(commands)
+
+
+def test_linux_collection_template_requires_explicit_boolean_equality():
+    template = (
+        Path(__file__).resolve().parents[2]
+        / "eng" / "pipelines" / "templates" / "run-performance-job.yml"
+    ).read_text(encoding="utf-8")
+    assert "  msbuildCollectLinux: false" in template
+    lines = template.splitlines()
+    flag = next(index for index, line in enumerate(lines) if line.strip() == "- '--msbuild-collect-linux'")
+    # Untyped template parameters can be strings: a bare "false" condition is truthy.
+    assert lines[flag - 1].strip() == "- ${{ if eq(parameters.msbuildCollectLinux, true) }}:"
+
+
+@pytest.mark.parametrize("collect_linux", [False, True])
+def test_linux_collection_cli_remains_opt_in(monkeypatch, collect_linux):
+    run = Mock()
+    monkeypatch.setattr(job, "run_performance_job", run)
+    monkeypatch.setattr(job, "setup_loggers", lambda **kwargs: None)
+    arguments = [
+        "run_performance_job.py", "--run-kind", "msbuild_scenarios",
+        "--architecture", "x64", "--os-group", "linux",
+    ]
+    if collect_linux:
+        arguments.append("--msbuild-collect-linux")
+    assert job.main(arguments) == 0
+    run.assert_called_once()
+    assert run.call_args.args[0].msbuild_collect_linux is collect_linux
+
+
+DAILY_SDK_COMMIT = "946e7e7c7b6d968a5a4ad8edca6cb8c4781229de"
+DAILY_SDK_FEED = ("https://pkgs.dev.azure.com/dnceng/public/_packaging/"
+                  "darc-pub-dotnet-dotnet-946e7e7c/nuget/v3/index.json")
+
+
+@pytest.fixture
+def daily_sdk(tmp_path, monkeypatch):
+    def create(bundled_version, commit=DAILY_SDK_COMMIT, feed_versions=None, feed_error=None):
+        sdk_path = tmp_path / "sdk" / "11.0.101"
+        sdk_path.mkdir(parents=True, exist_ok=True)
+        (sdk_path / "Microsoft.NETCoreSdk.BundledVersions.props").write_text(
+            "<Project><PropertyGroup><BundledNETCoreAppPackageVersion>"
+            f"{bundled_version}</BundledNETCoreAppPackageVersion></PropertyGroup></Project>")
+        (sdk_path / ".version").write_text(f"{commit}\n11.0.101\nlinux-x64\n")
+        monkeypatch.setattr(job.dotnet, "get_base_path", Mock(return_value=str(sdk_path)))
+        urlopen = Mock(side_effect=feed_error) if feed_error else Mock(
+            return_value=io.BytesIO(json.dumps({"versions": feed_versions or []}).encode()))
+        monkeypatch.setattr(job.urllib.request, "urlopen", urlopen)
+        return urlopen
+    return create
+
+
+def test_daily_servicing_sdk_uses_its_vmr_build_feed(tmp_path, daily_sdk):
+    urlopen = daily_sdk("11.0.1", feed_versions=["11.0.1"])
+
+    assert job.get_daily_sdk_build_feed(str(tmp_path)) == DAILY_SDK_FEED
+    assert urlopen.call_args.args[0] == DAILY_SDK_FEED.replace(
+        "/index.json", "/flat2/microsoft.netcore.app.runtime.linux-x64/index.json")
+
+
+@pytest.mark.parametrize(("bundled", "commit", "feed_versions", "feed_error"), [
+    ("12.0.0-alpha.1.26561.116", DAILY_SDK_COMMIT, ["12.0.0-alpha.1.26561.116"], None),
+    ("11.0.1", "not-a-commit", ["11.0.1"], None),
+    ("11.0.1", DAILY_SDK_COMMIT, ["11.0.0"], None),
+    ("10.0.7", DAILY_SDK_COMMIT, None, job.urllib.error.HTTPError(
+        DAILY_SDK_FEED, 404, "Not Found", None, None)),
+])
+def test_sdks_without_matching_public_build_feed_add_no_source(
+        tmp_path, daily_sdk, bundled, commit, feed_versions, feed_error):
+    daily_sdk(bundled, commit=commit, feed_versions=feed_versions, feed_error=feed_error)
+
+    assert job.get_daily_sdk_build_feed(str(tmp_path)) is None
+
+
+def test_build_feed_is_added_once_to_payload_nuget_config(tmp_path):
+    config_path = tmp_path / "NuGet.config"
+    config_path.write_text((Path(__file__).resolve().parents[2] / "NuGet.config").read_text())
+
+    job.add_package_source(str(config_path), "daily-sdk-build", DAILY_SDK_FEED)
+    job.add_package_source(str(config_path), "daily-sdk-build", DAILY_SDK_FEED)
+
+    sources = ET.parse(config_path).find("packageSources")
+    assert sources[0].tag == "clear"
+    assert sources[1].attrib == {"key": "daily-sdk-build", "value": DAILY_SDK_FEED}
+    assert [source.get("value") for source in sources].count(DAILY_SDK_FEED) == 1
