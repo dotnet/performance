@@ -1,5 +1,6 @@
 import io
 import json
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -10,6 +11,83 @@ import pytest
 import scripts.benchmarks_ci as benchmarks_ci
 import scripts.run_performance_job as job
 from scripts.run_performance_job import APT_LOCK_TIMEOUT_OPTION, get_bdn_arguments, get_pre_commands
+
+
+def test_runtime_x86_setup_uses_performance_sdk_policy(tmp_path, monkeypatch):
+    runtime = tmp_path / "runtime"
+    perf = runtime / "performance"
+    (perf / "docs").mkdir(parents=True)
+    core_root = runtime / "Core_Root"
+    core_root.mkdir()
+    harness = perf / "src" / "harness" / "BenchmarkDotNet.Extensions"
+    harness.mkdir(parents=True)
+    (harness / "BenchmarkDotNet.Extensions.csproj").write_text(
+        "<Project><PropertyGroup><TargetFramework>net12.0</TargetFramework></PropertyGroup></Project>")
+
+    daily = "12.0.100-alpha.1.26568.110"
+    runtime_policy = '{"sdk":{"version":"12.0.100-alpha.1.26609.104","rollForward":"major"}}'
+    perf_policy = '{"sdk":{"version":"12.0.100-alpha.1.26527.106","rollForward":"major"}}'
+    (runtime / "global.json").write_text(runtime_policy)
+    (perf / "global.json").write_text(perf_policy)
+    monkeypatch.chdir(runtime)
+    monkeypatch.delenv("HelixAccessToken", raising=False)
+    monkeypatch.setenv("PERFLAB_Framework", "")
+    monkeypatch.setattr(job, "setup_loggers", Mock())
+    monkeypatch.setattr(job, "set_environment_variable", Mock())
+    monkeypatch.setattr(job.ci_setup, "setup_loggers", Mock())
+    monkeypatch.setattr(job.ci_setup, "check_output", Mock(return_value=b"perf-sha\n"))
+    monkeypatch.setattr(job.ci_setup.dotnet, "get_commit_date", Mock(return_value="2026-12-15T00:00:00Z"))
+    monkeypatch.setattr(job.ci_setup.dotnet, "info", Mock())
+
+    payload = perf / "CorrelationStaging" / "payload"
+    perf_payload = payload / "performance"
+    dotnet_root = perf_payload / "tools" / "dotnet" / "x86"
+    sdk = dotnet_root / "sdk" / daily
+    def install_daily_sdk(**kwargs):
+        sdk.mkdir(parents=True)
+        (sdk / ".version").write_text(f"sdk-sha\n{daily}\nwin-x86\n{daily}\n")
+        (sdk / "Microsoft.NETCoreSdk.BundledVersions.props").write_text(
+            "<Project><PropertyGroup><BundledNETCoreAppPackageVersion>12.0.0-alpha</BundledNETCoreAppPackageVersion>"
+            "</PropertyGroup></Project>")
+
+    install = Mock(side_effect=install_daily_sdk)
+    monkeypatch.setattr(job.ci_setup, "init_tools", install)
+    probes = []
+    dotnet_exe = dotnet_root / ("dotnet.exe" if sys.platform == "win32" else "dotnet")
+
+    def dotnet_info(command):
+        cwd = Path.cwd()
+        probes.append((cwd, command))
+        installed = f"  {daily} [{sdk.parent}]\n"
+        if (cwd / "global.json").read_text() == perf_policy:
+            return f" Base Path:   {sdk}\n{installed}".encode()
+        return installed.encode()
+
+    monkeypatch.setattr(job.dotnet, "check_output", dotnet_info)
+    publish = Mock()
+    publish.return_value.run.side_effect = RuntimeError("stop before publishing CertHelper")
+    monkeypatch.setattr(job, "RunCommand", publish)
+    args = job.RunPerformanceJobArgs(
+        run_kind="micro", runtime_type="coreclr", architecture="x86", os_group="windows",
+        channel="main", queue="test-queue", performance_repo_dir=str(perf), runtime_repo_dir=str(runtime),
+        core_root_dir=str(core_root), perf_repo_hash="runtime-sha", build_repository_name="dotnet/runtime",
+        local_build=True)
+
+    with pytest.raises(RuntimeError, match="stop before publishing CertHelper"):
+        job.run_performance_job(args)
+
+    assert probes == [(perf, ["dotnet", "--info"]), (perf_payload, [str(dotnet_exe), "--info"]),
+                      (perf_payload, [str(dotnet_exe), "--info"])]
+    install.assert_called_once_with(architecture="x86", dotnet_versions=[], channel="main",
+                                    verbose=True, install_dir=str(dotnet_root))
+    setup = (payload / "root" / "machine-setup.cmd").read_text()
+    assert f'set "DOTNET_VERSION={daily}"' in setup
+    assert 'set "PERFLAB_HASH=runtime-sha"' in setup
+    assert (perf_payload / "global.json").read_text() == perf_policy
+    assert (runtime / "global.json").read_text() == runtime_policy
+    assert publish.call_args.args[0][:2] == [str(dotnet_root / "dotnet"), "publish"]
+    publish.return_value.run.assert_called_once_with(str(perf))
+    assert Path.cwd() == runtime
 
 
 @pytest.mark.parametrize("runtime_type", ["AndroidMono", "iOSMono"])
@@ -627,7 +705,7 @@ def daily_sdk(tmp_path, monkeypatch):
 def test_daily_servicing_sdk_uses_its_vmr_build_feed(tmp_path, daily_sdk):
     urlopen = daily_sdk("11.0.1", feed_versions=["11.0.1"])
 
-    assert job.get_daily_sdk_build_feed(str(tmp_path)) == DAILY_SDK_FEED
+    assert job.get_daily_sdk_build_feed(str(tmp_path), str(tmp_path)) == DAILY_SDK_FEED
     assert urlopen.call_args.args[0] == DAILY_SDK_FEED.replace(
         "/index.json", "/flat2/microsoft.netcore.app.runtime.linux-x64/index.json")
 
@@ -643,7 +721,7 @@ def test_sdks_without_matching_public_build_feed_add_no_source(
         tmp_path, daily_sdk, bundled, commit, feed_versions, feed_error):
     daily_sdk(bundled, commit=commit, feed_versions=feed_versions, feed_error=feed_error)
 
-    assert job.get_daily_sdk_build_feed(str(tmp_path)) is None
+    assert job.get_daily_sdk_build_feed(str(tmp_path), str(tmp_path)) is None
 
 
 def test_build_feed_is_added_once_to_payload_nuget_config(tmp_path):

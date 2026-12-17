@@ -22,7 +22,7 @@ import ci_setup
 import dotnet
 from channel_map import ChannelMap
 from dotnet import get_framework_version
-from performance.common import RunCommand, retry_on_exception, set_environment_variable
+from performance.common import RunCommand, push_dir, retry_on_exception, set_environment_variable
 from performance.logger import setup_loggers
 from send_to_helix import PerfSendToHelixArgs, perf_send_to_helix
 
@@ -273,7 +273,7 @@ def get_released_targeting_pack_versions(
     return versions
 
 
-def get_daily_sdk_build_feed(dotnet_root: str) -> Optional[str]:
+def get_daily_sdk_build_feed(dotnet_root: str, performance_payload_dir: str) -> Optional[str]:
     '''
     Daily servicing SDKs bundle stable runtime versions (e.g. 11.0.1) whose packs are only
     published to the VMR build's isolated feed. Arcade names that feed after the first eight
@@ -281,7 +281,8 @@ def get_daily_sdk_build_feed(dotnet_root: str) -> Optional[str]:
     '''
     dotnet_executable = os.path.join(
         dotnet_root, "dotnet.exe" if sys.platform == "win32" else "dotnet")
-    sdk_path = dotnet.get_base_path(dotnet_executable)
+    with push_dir(performance_payload_dir):
+        sdk_path = dotnet.get_base_path(dotnet_executable)
     bundled_version = ET.parse(os.path.join(
         sdk_path, "Microsoft.NETCoreSdk.BundledVersions.props")).findtext(
             ".//BundledNETCoreAppPackageVersion")
@@ -333,7 +334,8 @@ def provision_downlevel_targeting_packs(
         os_group: str) -> None:
     dotnet_executable = os.path.join(
         dotnet_root, "dotnet.exe" if sys.platform == "win32" else "dotnet")
-    sdk_path = dotnet.get_base_path(dotnet_executable)
+    with push_dir(performance_payload_dir):
+        sdk_path = dotnet.get_base_path(dotnet_executable)
     sdk_version = os.path.basename(os.path.normpath(sdk_path))
     sdk_match = re.match(r"^(\d+)\.(\d+)\.", sdk_version)
     if not sdk_match:
@@ -1646,7 +1648,10 @@ def run_performance_job(args: RunPerformanceJobArgs):
     global_json_backup_path = f"{global_json_path}.bak"
     shutil.copy(global_json_path, global_json_backup_path)
     
-    ci_setup.main(ci_setup_arguments)
+    # The muxer resolves global.json from its working directory, not from its
+    # executable path. Use the same SDK policy that we ship in the perf payload.
+    with push_dir(args.performance_repo_dir):
+        ci_setup.main(ci_setup_arguments)
 
     # ci_setup may modify global.json, so we should copy it across to the payload directory if that happens
     # TODO: Refactor this when we eventually remove the dependency on ci_setup.py directly from the runtime repository.
@@ -1675,7 +1680,8 @@ def run_performance_job(args: RunPerformanceJobArgs):
     dotnet_executable_path = os.path.join(ci_setup_arguments.dotnet_path or ci_setup_arguments.install_dir, "dotnet")
     ci_artifacts_log_dir = os.path.join(args.performance_repo_dir, 'artifacts', 'log', build_config)
     daily_sdk_build_feed = get_daily_sdk_build_feed(
-        ci_setup_arguments.dotnet_path or ci_setup_arguments.install_dir)
+        ci_setup_arguments.dotnet_path or ci_setup_arguments.install_dir,
+        performance_payload_dir)
     if daily_sdk_build_feed:
         add_package_source(
             os.path.join(performance_payload_dir, "NuGet.config"), "daily-sdk-build", daily_sdk_build_feed)
@@ -1693,7 +1699,7 @@ def run_performance_job(args: RunPerformanceJobArgs):
             csproj_path,
             f"/bl:{os.path.join(ci_artifacts_log_dir, f'{payload_dir_name}.binlog')}",
             "-p:DisableTransitiveFrameworkReferenceDownloads=true"],
-            verbose=True).run()
+            verbose=True).run(args.performance_repo_dir)
 
     publish_dotnet_app_to_payload("certhelper", os.path.join(args.performance_repo_dir, "src", "tools", "CertHelper", "CertHelper.csproj"))
 
