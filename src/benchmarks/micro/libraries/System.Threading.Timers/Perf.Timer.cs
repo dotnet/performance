@@ -3,6 +3,7 @@
 // See the LICENSE file in the project root for more information.
 
 using BenchmarkDotNet.Attributes;
+using BenchmarkDotNet.Engines;
 using MicroBenchmarks;
 using System.Threading.Tasks;
 
@@ -47,8 +48,11 @@ namespace System.Threading.Tests
         [GlobalSetup(Targets = new[] { nameof(SynchronousContention), nameof(AsynchronousContention) })]
         public void SetupTasks() => _tasks = new Task[Environment.ProcessorCount];
 
+        // Each invocation runs ProcessorCount x Count timer operations (minutes per op on many-core machines),
+        // so forced tier promotion (dozens of extra invocations) would dominate the run time.
         [Benchmark]
         [BenchmarkCategory(Categories.NoWASM)]
+        [JitTiering(JitTieringMode.Auto)]
         public void SynchronousContention()
         {
             Task[] tasks = _tasks;
@@ -67,6 +71,7 @@ namespace System.Threading.Tests
 
         [Benchmark]
         [BenchmarkCategory(Categories.NoWASM)]
+        [JitTiering(JitTieringMode.Auto)]
         public void AsynchronousContention()
         {
             Task[] tasks = _tasks;
