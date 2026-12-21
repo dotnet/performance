@@ -282,9 +282,12 @@ namespace Tests
             Assert.Equal("Microsoft.NET.Sdk", project.Attribute("Sdk")!.Value);
             Assert.Contains(project.Descendants("TargetFrameworks"), value => value.Value == "net11.0");
             Assert.Equal("custom & pack", Assert.Single(project.Descendants("MicrosoftNetCoreAppRuntimePackDir")).Value);
-            var selfContained = Assert.Single(project.Descendants("SelfContained"));
+            // BenchmarkDotNet's reference-gathering pass sets its own SelfContained=false under the opposite condition.
+            var selfContained = Assert.Single(project.Descendants("SelfContained"),
+                element => element.Parent!.Attribute("Condition")?.Value == "'$(BenchmarkDotNetGatherReferences)' != 'true'");
             Assert.Equal("true", selfContained.Value);
-            Assert.Equal("'$(BenchmarkDotNetGatherReferences)' != 'true'", selfContained.Parent!.Attribute("Condition")!.Value);
+            Assert.DoesNotContain(project.Descendants("SelfContained"),
+                element => element.Value == "true" && element.Parent!.Attribute("Condition")?.Value != "'$(BenchmarkDotNetGatherReferences)' != 'true'");
             var aot = Assert.Single(project.Descendants("MonoAOTCompiler"));
             Assert.Equal("compiler & path", aot.Attribute("CompilerBinaryPath")!.Value);
             Assert.Equal(useLlvm, aot.Attribute("UseLLVM")!.Value);
