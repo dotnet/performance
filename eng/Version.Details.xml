@@ -55,7 +55,7 @@
       Mapping_Microsoft.tvOS.Sdk:default
     -->
     <!-- Dependencies for .NET MAUI workload -->
-    <Dependency Name="Microsoft.Maui.Controls" Version="11.0.30-ci.inflight.26619.17">
+    <Dependency Name="Microsoft.Maui.Controls" Version="11.0.30-ci.inflight.26620.18">
       <Sha>654ae5fae966f1658c05337a00e1fe7dbd74f060</Sha>
       <Uri>https://github.com/dotnet/maui</Uri>
     </Dependency>
