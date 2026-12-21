@@ -38,5 +38,10 @@ namespace WinformsNetCorePerfApp1
 
         }
 
+        private void WinformsNetCorePerfApp1_Shown(object sender, EventArgs e)
+        {
+            PerfLabGenericEventSource.Log.Startup();
+        }
+
     }
 }
