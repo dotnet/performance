@@ -28,6 +28,12 @@ For equivalent manual setup, pass `--channel main --framework <TFM>` to
 main's target otherwise. Pass the matching platform-qualified target to the
 scenario's precommand. The framework override does not change the SDK channel.
 
+Build-agent payload tool publishes disable MSBuild node reuse, including the
+initial CertHelper publish that runs before the scenario-wide setting. This
+prevents those publishes from leaving a reusable build server that keeps
+`hostfxr.dll` loaded when Windows ARM64 CI scenarios replace the x64 SDK with
+the staged ARM64 SDK before submission to Helix.
+
 This is a general guideline on how the scenario tests are arranged in this repo. We will walk through it by measuring the **startup time of an empty console template** as a sample scenario. For other scenarios, refer to the following links:
 
 - [How to run SDK scenario tests](./sdk-scenarios.md)
