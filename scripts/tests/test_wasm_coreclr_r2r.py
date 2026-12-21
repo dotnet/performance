@@ -412,6 +412,54 @@ def test_wasm_runtime_flavor_after_generated_project_imports(
         "true" if publishing_ready_to_run and composite == "true" else "false")
 
 
+@pytest.mark.parametrize("sdk_default_first", [False, True])
+@pytest.mark.parametrize(
+    ("ready_to_run", "gather_references", "expected"),
+    [
+        ("", "false", "false"),
+        ("false", "false", "false"),
+        ("true", "false", "true"),
+        ("", "true", "true"),
+    ],
+)
+def test_coreclr_interpreter_lane_overrides_default_ready_to_run(
+        tmp_path, sdk_default_first, ready_to_run, gather_references, expected):
+    # .NET 12 CoreCLR browser publishing defaults PublishReadyToRun to true when it's empty.
+    dotnet_cli = shutil.which("dotnet")
+    if dotnet_cli is None:
+        pytest.skip("A .NET SDK is required for MSBuild property evaluation.")
+
+    project = ET.Element("Project")
+    properties = ET.SubElement(project, "PropertyGroup")
+    for name, value in {
+        "UseMonoRuntime": "false",
+        "PERFLAB_WASM_READY_TO_RUN": ready_to_run,
+        "BenchmarkDotNetGatherReferences": gather_references,
+    }.items():
+        ET.SubElement(properties, name).text = value
+
+    def add_sdk_default():
+        sdk_default = ET.SubElement(ET.SubElement(project, "PropertyGroup"), "PublishReadyToRun")
+        sdk_default.set("Condition", "'$(PublishReadyToRun)' == ''")
+        sdk_default.text = "true"
+
+    if sdk_default_first:
+        add_sdk_default()
+    ET.SubElement(
+        project, "Import",
+        Project=str(scripts_dir.parent / "src" / "benchmarks" / "micro" / "MicroBenchmarks.Wasm.targets"))
+    if not sdk_default_first:
+        add_sdk_default()
+    project_path = tmp_path / "InterpreterLane.proj"
+    ET.ElementTree(project).write(project_path, encoding="utf-8")
+
+    result = subprocess.run(
+        [dotnet_cli, "msbuild", str(project_path), "-nologo", "-getProperty:PublishReadyToRun"],
+        cwd=tmp_path, capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.stdout.strip() == expected
+
+
 @pytest.mark.parametrize("target_name", [
     "ValidateWasmReadyToRunConfiguration",
     "ValidateWasmReadyToRunOutputs",
