@@ -9,35 +9,19 @@ parameters:
 - name: msbuildCommit
   type: string
   default: main
-- name: baseSdkUrl
-  type: string
-  default: ' '
-- name: baseSdkSha512
+- name: sdkVersion
+  displayName: SDK version override (blank = latest main channel)
   type: string
   default: ' '
 - name: runLinux
   type: boolean
   default: true
-- name: linuxSdkUrl
-  type: string
-  default: ' '
-- name: linuxSdkSha512
-  type: string
-  default: ' '
 - name: linuxQueue
   type: string
   default: Ubuntu.2204.Amd64.Tiger.Perf
 - name: collectLinux
   type: boolean
   default: false
-- name: assetManifestUrl
-  displayName: Immutable staged workload descriptor URL
-  type: string
-  default: ' '
-- name: assetManifestSha512
-  displayName: SHA512 of the workload descriptor
-  type: string
-  default: ' '
 - name: scenarios
   displayName: Canonical scenarios (comma-separated; blank = all 45 enabled)
   type: string
@@ -103,15 +87,6 @@ jobs:
         if ($env:ITERATIONS -notmatch '^\d+$' -or [double]$env:ITERATIONS -gt 2147483647) {
           throw 'Iteration override must be a non-negative Int32.'
         }
-        $archives = @('BASE_SDK', 'ASSET_MANIFEST')
-        if ($env:RUN_LINUX -eq 'True') { $archives += 'LINUX_SDK' }
-        foreach ($name in $archives) {
-          $url = [Environment]::GetEnvironmentVariable("${name}_URL")
-          $hash = [Environment]::GetEnvironmentVariable("${name}_SHA512")
-          if ($url -notmatch '^https://' -or $hash -notmatch '^[0-9a-fA-F]{128}$') {
-            throw "$name requires an HTTPS archive URL and a SHA-512 checksum."
-          }
-        }
         $source = '$(Pipeline.Workspace)\s\msbuild'
         & '$(Pipeline.Workspace)\s\performance\eng\performance\Check-MSBuildSourceAccess.ps1' `
           -SourceDirectory $source -Commit $env:MSBUILD_COMMIT.Trim()
@@ -124,27 +99,51 @@ jobs:
         MSBUILD_COMMIT: ${{ parameters.msbuildCommit }}
         RUN_LINUX: ${{ parameters.runLinux }}
         COLLECT_LINUX: ${{ parameters.collectLinux }}
-        LINUX_SDK_URL: ${{ parameters.linuxSdkUrl }}
-        LINUX_SDK_SHA512: ${{ parameters.linuxSdkSha512 }}
-        BASE_SDK_URL: ${{ parameters.baseSdkUrl }}
-        BASE_SDK_SHA512: ${{ parameters.baseSdkSha512 }}
-        ASSET_MANIFEST_URL: ${{ parameters.assetManifestUrl }}
-        ASSET_MANIFEST_SHA512: ${{ parameters.assetManifestSha512 }}
         ITERATIONS: ${{ parameters.iterations }}
+    - template: /eng/common/templates/steps/get-federated-access-token.yml
+      parameters:
+        federatedServiceConnection: dnceng-devdiv-drop-r-code-r-wif-arm
+        outputVariableName: MSBuildAssetAccessToken
+        stepName: getMSBuildAssetAccessToken
     - powershell: |
         $ErrorActionPreference = 'Stop'
+        $arguments = @('--output-directory', '$(Agent.TempDirectory)\msbuild-acquired-inputs')
+        if ($env:RUN_LINUX -eq 'True') { $arguments += '--include-linux' }
+        if (-not [string]::IsNullOrWhiteSpace($env:SDK_VERSION)) {
+          $arguments += @('--sdk-version', $env:SDK_VERSION.Trim())
+        }
+        if (-not [string]::IsNullOrWhiteSpace($env:SCENARIOS)) {
+          $arguments += @('--scenarios', $env:SCENARIOS)
+        }
+        py -3 '$(Pipeline.Workspace)\s\performance\scripts\prepare_msbuild_inputs.py' @arguments
+        if ($LASTEXITCODE -ne 0) { throw 'SDK or pinned workload acquisition failed.' }
+      displayName: Acquire latest SDK and catalog-pinned DevDiv workloads
+      env:
+        MSBUILD_ASSET_ACCESS_TOKEN: $(MSBuildAssetAccessToken)
+        RUN_LINUX: ${{ parameters.runLinux }}
+        SDK_VERSION: ${{ parameters.sdkVersion }}
+        SCENARIOS: ${{ parameters.scenarios }}
+    - powershell: |
+        $ErrorActionPreference = 'Stop'
+        $acquired = '$(Agent.TempDirectory)\msbuild-acquired-inputs'
+        $inputs = Get-Content (Join-Path $acquired 'inputs.json') -Raw | ConvertFrom-Json
+        $sdkArchive = Join-Path $acquired $inputs.sdks.windows.path
         $selectionArguments = @()
         if (-not [string]::IsNullOrWhiteSpace($env:SCENARIOS)) {
           $selectionArguments = @('--scenarios', $env:SCENARIOS)
         }
         py -3 '$(Pipeline.Workspace)\s\performance\scripts\compose_msbuild_sdk.py' `
-          --sdk-url $env:BASE_SDK_URL --sdk-sha512 $env:BASE_SDK_SHA512 `
+          --sdk-archive $sdkArchive --sdk-sha512 $inputs.sdks.windows.sha512 `
           --packages-directory '$(Pipeline.Workspace)\s\msbuild\artifacts\packages\Release\Shipping' `
           --source-directory '$(Pipeline.Workspace)\s\msbuild' `
           --output-directory '$(Build.ArtifactStagingDirectory)\msbuild-inputs\windows' `
-          --asset-manifest-url $env:ASSET_MANIFEST_URL --asset-manifest-sha512 $env:ASSET_MANIFEST_SHA512 `
+          --asset-manifest (Join-Path $acquired 'assets.json') `
           @selectionArguments
         if ($LASTEXITCODE -ne 0) { throw 'SDK composition failed.' }
+        $composed = Get-Content '$(Build.ArtifactStagingDirectory)\msbuild-inputs\windows\manifest.json' -Raw | ConvertFrom-Json
+        if ($composed.base_sdk_version -ne $inputs.version) {
+          throw 'Composed SDK does not match the resolved SDK version.'
+        }
         $dotnet = '$(Build.ArtifactStagingDirectory)\msbuild-inputs\windows\sdk\dotnet.exe'
         $env:DOTNET_CLI_ENABLEAOT = '0'
         Push-Location '$(Build.ArtifactStagingDirectory)\msbuild-inputs\windows'
@@ -171,20 +170,19 @@ jobs:
         } finally { Pop-Location }
       displayName: Compose and smoke-check SDK and pinned workload assets
       env:
-        BASE_SDK_URL: ${{ parameters.baseSdkUrl }}
-        BASE_SDK_SHA512: ${{ parameters.baseSdkSha512 }}
-        ASSET_MANIFEST_URL: ${{ parameters.assetManifestUrl }}
-        ASSET_MANIFEST_SHA512: ${{ parameters.assetManifestSha512 }}
         SCENARIOS: ${{ parameters.scenarios }}
     - ${{ if parameters.runLinux }}:
       - powershell: |
           $ErrorActionPreference = 'Stop'
+          $acquired = '$(Agent.TempDirectory)\msbuild-acquired-inputs'
+          $inputs = Get-Content (Join-Path $acquired 'inputs.json') -Raw | ConvertFrom-Json
+          $sdkArchive = Join-Path $acquired $inputs.sdks.linux.path
           $selectionArguments = @()
           if (-not [string]::IsNullOrWhiteSpace($env:SCENARIOS)) {
             $selectionArguments = @('--scenarios', $env:SCENARIOS)
           }
           py -3 '$(Pipeline.Workspace)\s\performance\scripts\compose_msbuild_sdk.py' `
-            --os linux --sdk-url $env:LINUX_SDK_URL --sdk-sha512 $env:LINUX_SDK_SHA512 `
+            --os linux --sdk-archive $sdkArchive --sdk-sha512 $inputs.sdks.linux.sha512 `
             --packages-directory '$(Pipeline.Workspace)\s\msbuild\artifacts\packages\Release\Shipping' `
             --source-directory '$(Pipeline.Workspace)\s\msbuild' `
             --output-directory '$(Build.ArtifactStagingDirectory)\msbuild-inputs\linux' `
@@ -198,8 +196,6 @@ jobs:
           }
         displayName: Compose pinned Linux x64 SDK from the same MSBuild commit
         env:
-          LINUX_SDK_URL: ${{ parameters.linuxSdkUrl }}
-          LINUX_SDK_SHA512: ${{ parameters.linuxSdkSha512 }}
           SCENARIOS: ${{ parameters.scenarios }}
     - task: PublishPipelineArtifact@1
       inputs:

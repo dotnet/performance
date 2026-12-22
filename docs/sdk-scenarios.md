@@ -28,11 +28,14 @@ token and stores it as a secret pipeline variable; the probe receives it through
 `MSBUILD_SOURCE_ACCESS_TOKEN`, not the dnceng job token.
 
 Select `accessCheckOnly: false` to include SDK composition and benchmarks.
-That mode still needs source access, the pinned SDK/workload inputs below,
+That mode needs source/feed access, automatically acquired SDK/workload inputs,
 and authorization to use the existing `DotNet-HelixApi-Access` variable group
 and Tiger queues. The build job obtains its own fresh source token through the
 same connection and removes it from the script environment before invoking the
-MSBuild build. Local developer access does not establish pipeline access.
+MSBuild build. A fresh token is obtained after the build for workload acquisition.
+The same federated identity must have read access to `DevDiv/MSBuild.TestAssets`;
+source read permission alone does not grant feed read permission.
+Local developer access does not establish pipeline access.
 
 The checked-in catalog ports **all 45 enabled PerfStar scenarios** across
 12 versioned workload assets. Disabled PerfStar scenarios, desktop-only
@@ -61,29 +64,24 @@ before publishing composed inputs. This catches lazy assembly-binding
 failures such as an incompatible `NuGet.Frameworks` version before the
 benchmark matrix is submitted.
 
-Supply an immutable Windows x64 SDK ZIP URL and its SHA-512 checksum, plus
-`linuxSdkUrl` and `linuxSdkSha512` for a Linux x64 `.tar.gz` from the same
-SDK release. `runLinux` defaults to true; set it false for Windows-only runs.
-The Linux SDK uses the exact same self-built MSBuild shipping packages.
+SDK acquisition uses the existing `scripts\dotnet.py` installer and the `main`
+channel in `scripts\channel_map.py`, just like other performance runs. No SDK
+URL or checksum parameters are required. The Windows SDK is resolved once,
+then the same exact version is downloaded for Linux using the official
+installer's primary feed locations. Failure to acquire that version fails the
+run; Linux never independently selects a newer "latest" SDK.
+Use the optional `sdkVersion` parameter to replay an exact SDK version instead.
+`runLinux` defaults to true; set it false for Windows-only runs.
+Both SDKs use the exact same self-built MSBuild shipping packages.
 Safe in-archive file links are materialized during extraction, and executable
 paths are recorded and restored when staging on Linux.
 
-Supply `assetManifestUrl` and `assetManifestSha512` for a staged JSON
-descriptor. Each selected workload needs its exact universal-package
-version, an HTTPS archive URL, and a SHA-512 checksum. The descriptor uses
-the following shape (replace placeholders and include every selected asset):
-
-```json
-{
-  "assets": {
-    "net8-console-app": {
-      "version": "0.0.1",
-      "url": "https://approved-host/immutable/Net8ConsoleApp.zip",
-      "sha512": "<128 hexadecimal digits>"
-    }
-  }
-}
-```
+`scripts\prepare_msbuild_inputs.py` downloads only the assets needed by the
+selected scenarios directly from `DevDiv/MSBuild.TestAssets`, once per asset,
+using the exact package/version in `scripts\msbuild_scenarios.json`.
+There is no staged-archive upload or queue-time asset descriptor to maintain.
+The preparation job requires Azure CLI with the `azure-devops` extension,
+as provided by the Windows build agent image.
 
 | Asset/package | Version | Enabled operation families |
 |---|---|---|
@@ -104,16 +102,24 @@ Archive paths, source edits, OS support, and exact iteration counts are in
 `scripts\msbuild_scenarios.json`. The ZIP must be the archive inside the
 universal package, not a ZIP of the universal-package staging directory.
 
-Acquire those packages from `DevDiv/MSBuild.TestAssets` using an identity
-with ReadPackages, then stage the ZIPs at an approved location accessible
-to the pipeline. No feed publication or staging upload is performed by
-this entrypoint. Checksums are mandatory; compute them with
-`Get-FileHash -Algorithm SHA512`. Prefer credential-free archive URLs;
-do not place access tokens in queue-time parameters.
+Each package is downloaded into a fresh per-asset directory and must contain
+exactly one workload ZIP. Composition validates the archive's project/edit
+paths. Authentication, download, version, or layout failures fail the job
+explicitly rather than falling back to another feed or a floating version.
+No packages are published or modified.
 
-For local composition, `--asset-manifest <file>` accepts the same descriptor
-with a `path` instead of `url`; relative paths resolve beside the descriptor.
-A remotely downloaded descriptor may not reference submitter-local paths.
+Preparation computes SHA-512 hashes for the acquired SDK archives and workload
+ZIPs, writes local `inputs.json`/`assets.json` descriptors, and records the
+resolved SDK version and hashes in the composed manifests. These hashes detect
+subsequent byte changes; they are not separately supplied upstream signatures.
+The short-lived feed token is passed only through the Azure CLI environment,
+never through arguments or descriptors, and is removed from the preparation
+process environment before running SDK installers.
+
+The low-level `compose_msbuild_sdk.py` CLI still supports explicit archives,
+HTTPS URLs/checksums, and `--asset-manifest <file>` for local reproduction.
+Local descriptor `path` entries resolve beside that descriptor; remotely
+downloaded descriptors may only reference HTTPS URLs.
 The composed manifest stores relative archive paths so the Linux composition
 can reuse the verified Windows downloads without downloading the assets again.
 The old two-archive console/Orchard CLI options remain supported for local
