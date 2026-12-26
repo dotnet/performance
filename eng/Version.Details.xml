@@ -1,25 +1,25 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Dependencies>
   <ProductDependencies>
-    <Dependency Name="Microsoft.NET.ILLink.Tasks" Version="11.0.0">
+    <Dependency Name="Microsoft.NET.ILLink.Tasks" Version="11.0.2">
       <Uri>https://github.com/dotnet/dotnet</Uri>
-      <Sha>62062879e69aa5694b6355f4d04287ee00926b77</Sha>
+      <Sha>2eb1c268cab078f40f41c0a6a50a5c200966dda5</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.NET.ILLink" Version="11.0.0-rtm.26553.118">
+    <Dependency Name="Microsoft.NET.ILLink" Version="11.0.2-servicing.26617.114">
       <Uri>https://github.com/dotnet/dotnet</Uri>
-      <Sha>62062879e69aa5694b6355f4d04287ee00926b77</Sha>
+      <Sha>2eb1c268cab078f40f41c0a6a50a5c200966dda5</Sha>
     </Dependency>
-    <Dependency Name="System.Threading.Channels" Version="11.0.0">
+    <Dependency Name="System.Threading.Channels" Version="11.0.2">
       <Uri>https://github.com/dotnet/dotnet</Uri>
-      <Sha>62062879e69aa5694b6355f4d04287ee00926b77</Sha>
+      <Sha>2eb1c268cab078f40f41c0a6a50a5c200966dda5</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.Extensions.Logging" Version="11.0.0">
+    <Dependency Name="Microsoft.Extensions.Logging" Version="11.0.2">
       <Uri>https://github.com/dotnet/dotnet</Uri>
-      <Sha>62062879e69aa5694b6355f4d04287ee00926b77</Sha>
+      <Sha>2eb1c268cab078f40f41c0a6a50a5c200966dda5</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.WindowsDesktop.App.Ref" Version="11.0.0">
+    <Dependency Name="Microsoft.WindowsDesktop.App.Ref" Version="11.0.2">
       <Uri>https://github.com/dotnet/dotnet</Uri>
-      <Sha>62062879e69aa5694b6355f4d04287ee00926b77</Sha>
+      <Sha>2eb1c268cab078f40f41c0a6a50a5c200966dda5</Sha>
     </Dependency>
     <Dependency Name="Microsoft.NET.Runtime.Emscripten.3.1.56.Node.win-x64" Version="11.0.0-preview.5.26261.101">
       <Uri>https://github.com/dotnet/dotnet</Uri>
@@ -27,17 +27,17 @@
     </Dependency>
   </ProductDependencies>
   <ToolsetDependencies>
-    <Dependency Name="Microsoft.DotNet.Arcade.Sdk" Version="11.0.0-beta.26553.118">
+    <Dependency Name="Microsoft.DotNet.Arcade.Sdk" Version="11.0.0-beta.26617.114">
       <Uri>https://github.com/dotnet/dotnet</Uri>
-      <Sha>62062879e69aa5694b6355f4d04287ee00926b77</Sha>
+      <Sha>2eb1c268cab078f40f41c0a6a50a5c200966dda5</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.Helix.Sdk" Version="11.0.0-beta.26553.118">
+    <Dependency Name="Microsoft.DotNet.Helix.Sdk" Version="11.0.0-beta.26617.114">
       <Uri>https://github.com/dotnet/dotnet</Uri>
-      <Sha>62062879e69aa5694b6355f4d04287ee00926b77</Sha>
+      <Sha>2eb1c268cab078f40f41c0a6a50a5c200966dda5</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.Helix.JobMonitor" Version="11.0.0-beta.26553.118">
+    <Dependency Name="Microsoft.DotNet.Helix.JobMonitor" Version="11.0.0-beta.26617.114">
       <Uri>https://github.com/dotnet/dotnet</Uri>
-      <Sha>62062879e69aa5694b6355f4d04287ee00926b77</Sha>
+      <Sha>2eb1c268cab078f40f41c0a6a50a5c200966dda5</Sha>
     </Dependency>
     <Dependency Name="Microsoft.DotNet.XHarness.CLI" Version="11.0.0-prerelease.26611.4">
       <Uri>https://github.com/dotnet/xharness</Uri>
@@ -59,12 +59,12 @@
       <Sha>13832fcea25107a19cb8927dc5f54eaa5285f593</Sha>
       <Uri>https://github.com/dotnet/maui</Uri>
     </Dependency>
-    <Dependency Name="Microsoft.NET.Sdk" Version="11.0.100-rtm.26553.118">
-      <Sha>62062879e69aa5694b6355f4d04287ee00926b77</Sha>
+    <Dependency Name="Microsoft.NET.Sdk" Version="11.0.102-servicing.26617.114">
+      <Sha>2eb1c268cab078f40f41c0a6a50a5c200966dda5</Sha>
       <Uri>https://github.com/dotnet/dotnet</Uri>
     </Dependency>
-    <Dependency Name="Microsoft.NETCore.App.Ref" Version="11.0.0">
-      <Sha>62062879e69aa5694b6355f4d04287ee00926b77</Sha>
+    <Dependency Name="Microsoft.NETCore.App.Ref" Version="11.0.2">
+      <Sha>2eb1c268cab078f40f41c0a6a50a5c200966dda5</Sha>
       <Uri>https://github.com/dotnet/dotnet</Uri>
     </Dependency>
     <Dependency Name="Microsoft.Android.Sdk.Windows" Version="36.1.136">
