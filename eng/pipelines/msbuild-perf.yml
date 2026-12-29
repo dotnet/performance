@@ -91,8 +91,11 @@ jobs:
         & '$(Pipeline.Workspace)\s\performance\eng\performance\Check-MSBuildSourceAccess.ps1' `
           -SourceDirectory $source -Commit $env:MSBUILD_COMMIT.Trim()
         Remove-Item Env:\MSBUILD_SOURCE_ACCESS_TOKEN
-        & "$source\build.cmd" -configuration Release -pack -ci -msbuildEngine dotnet
-        if ($LASTEXITCODE -ne 0) { throw 'MSBuild Release build/pack failed.' }
+        Push-Location $source
+        try {
+          & "$source\build.cmd" -configuration Release -pack -ci -msbuildEngine dotnet
+          if ($LASTEXITCODE -ne 0) { throw 'MSBuild Release build/pack failed.' }
+        } finally { Pop-Location }
       displayName: Build selected MSBuild mirror commit
       env:
         MSBUILD_SOURCE_ACCESS_TOKEN: $(MSBuildSourceAccessToken)

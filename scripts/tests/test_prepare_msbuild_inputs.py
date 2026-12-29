@@ -194,3 +194,15 @@ def test_pipeline_automates_inputs_without_manual_url_parameters():
     assert "--sdk-sha512 $inputs.sdks.linux.sha512" in pipeline
     assert "default: true" in pipeline
     assert "schedules:" not in pipeline
+
+
+def test_msbuild_launcher_uses_source_checkout_and_restores_working_directory():
+    root = Path(__file__).resolve().parents[2]
+    pipeline = (root / "eng/pipelines/msbuild-perf.yml").read_text()
+    assert """        Remove-Item Env:\\MSBUILD_SOURCE_ACCESS_TOKEN
+        Push-Location $source
+        try {
+          & "$source\\build.cmd" -configuration Release -pack -ci -msbuildEngine dotnet
+          if ($LASTEXITCODE -ne 0) { throw 'MSBuild Release build/pack failed.' }
+        } finally { Pop-Location }
+""" in pipeline
