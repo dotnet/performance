@@ -23,7 +23,7 @@ parameters:
   type: boolean
   default: false
 - name: scenarios
-  displayName: Canonical scenarios (comma-separated; blank = all 45 enabled)
+  displayName: Canonical scenarios (comma-separated; blank = all 41 enabled)
   type: string
   default: ' '
 - name: iterations

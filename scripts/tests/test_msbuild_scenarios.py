@@ -769,11 +769,14 @@ def test_queries_alternate_order_without_mixing_variant_samples(tmp_path, monkey
 
 
 def test_selection_rejects_disabled_unknown_and_duplicate_scenarios():
-    assert len(select_scenarios()) == 45
-    for selection in ("orchard-core-inc-build-dotnet", "missing", "xunit-rebuild-dotnet,xunit-rebuild-dotnet"):
+    assert len(select_scenarios()) == 41
+    for selection in (
+            "orchard-core-inc-build-dotnet", "missing", "xunit-rebuild-dotnet,xunit-rebuild-dotnet",
+            "aspire-rebuild-dotnet", "aspire-rebuild-mt-dotnet",
+            "aspire-warm-inc-build-dotnet", "aspire-warm-inc-build-mt-dotnet"):
         with pytest.raises(ValueError):
             select_scenarios(selection)
-    selected = select_scenarios("xunit-rebuild-dotnet;aspire-warm-inc-build-mt-dotnet", "linux")
+    selected = select_scenarios("xunit-rebuild-dotnet;azure-core-warm-inc-build-mt-dotnet", "linux")
     assert [item["iterations"] for item in selected] == [1, 1]
 
 
@@ -805,9 +808,9 @@ def test_selected_input_assets_must_be_present(composition, tmp_path):
     item = composition
     compose(item.sdk, sha512(item.sdk), item.packages, item.output, item.source,
             {"net8-console-app": item.assets["net8-console-app"]})
-    with pytest.raises(ValueError, match="missing assets: aspire"):
+    with pytest.raises(ValueError, match="missing assets: orchard-core"):
         configure_inputs(item.output, tmp_path / "payload", SimpleNamespace(),
-                         required_assets={"aspire"})
+                         required_assets={"orchard-core"})
 
 
 def test_catalog_import_preserves_enabled_routes_and_is_line_ending_independent(tmp_path):
@@ -834,3 +837,26 @@ def test_catalog_import_preserves_enabled_routes_and_is_line_ending_independent(
     path.write_text(json.dumps({"schema_version": 2, "scenarios": [scenario]}))
     with pytest.raises(ValueError, match="Unimplemented enabled"):
         generate(tmp_path)
+
+
+def test_catalog_import_does_not_restore_excluded_aspire_scenarios(tmp_path):
+    root = tmp_path / "tests"
+    root.mkdir()
+    scenarios = [{
+        "name": name, "asset": "aspire", "enabled": True,
+        "scenario_kind": "rebuild", "build_app": "dotnet", "mt": False,
+        "configured_iterations": 1, "supported_os": ["windows", "linux"],
+    } for name in (
+        "aspire-rebuild-dotnet", "aspire-rebuild-mt-dotnet",
+        "aspire-warm-inc-build-dotnet", "aspire-warm-inc-build-mt-dotnet",
+    )]
+    (root / "ScenarioInventory.json").write_text(json.dumps({
+        "schema_version": 2, "scenarios": scenarios,
+    }))
+    (root / "ScenarioMetadata.json").write_text(json.dumps({
+        "assets": [{"name": "aspire", "version": "0.0.3"}],
+    }))
+    catalog, props = generate(tmp_path)
+    assert json.loads(catalog)["assets"] == {}
+    assert json.loads(catalog)["scenarios"] == []
+    assert "aspire" not in props

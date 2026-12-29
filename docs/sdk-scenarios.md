@@ -37,8 +37,10 @@ The same federated identity must have read access to `DevDiv/MSBuild.TestAssets`
 source read permission alone does not grant feed read permission.
 Local developer access does not establish pipeline access.
 
-The checked-in catalog ports **all 45 enabled PerfStar scenarios** across
-12 versioned workload assets. Disabled PerfStar scenarios, desktop-only
+The checked-in catalog contains **41 scenarios** across
+11 versioned workload assets, preserving the original port except for Aspire.
+Aspire downloads and its four scenarios are excluded pending separate qualification.
+Disabled PerfStar scenarios, desktop-only
 workloads, and Framework `msbuild.exe` tests are intentionally excluded.
 Canonical scenario names are retained; unsupported/disabled names fail
 selection rather than being mapped to a rebuild.
@@ -85,7 +87,6 @@ as provided by the Windows build agent image.
 
 | Asset/package | Version | Enabled operation families |
 |---|---|---|
-| `aspire` | `0.0.3` | rebuild, warm incremental build |
 | `azure-core` | `0.0.1` | rebuild, warm incremental build |
 | `eshop-on-blazor-modified` | `0.0.3` | rebuild |
 | `net8-blazorwasm-app` (package `net8-blazor-wasm-app`) | `0.0.1` | rebuild |
@@ -140,7 +141,7 @@ targeting packs for these .NET 8 assets are available on the declared feeds.
 Unavailable packs fail restore explicitly; any baseline patch must be made
 before calculating and pinning the SDK archive checksum.
 
-The default fan-out is **45 work items per OS**, using explicit `/mt:false`
+The default fan-out is **41 work items per OS**, using explicit `/mt:false`
 or `/mt` together with `/m`. Use the pipeline's comma-separated `scenarios`
 parameter to select exact canonical names. Unknown, disabled, unsupported,
 duplicate, and missing-asset selections fail explicitly. `iterations: 0`
@@ -278,9 +279,10 @@ with the untouched SDK and no metrics hook. The failing asset is
 The older `11.0.100-rc.1.26425.128` SDK builds that asset without the overlay,
 but is not a usable replacement for current MSBuild `fed363926dd715fb44d830e924c2e8820595c79e`:
 the overlay requires `NuGet.Frameworks` 8.0, which that base SDK does not
-provide. Select a compatible SDK/MSBuild/asset combination before including
-Aspire in the first full run. Aspire remains registered and enabled; these
-failures are not silently skipped or converted into timing samples.
+provide. Aspire is now explicitly excluded by the catalog generator, so it
+is neither downloaded nor registered as a runnable work item. Reintroducing
+it requires separate SDK/MSBuild/asset qualification and a catalog change;
+the runner does not silently skip failed workloads.
 
 ### Linux diagnostic collection
 

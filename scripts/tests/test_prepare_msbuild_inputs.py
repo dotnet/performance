@@ -47,6 +47,22 @@ def test_assets_download_exact_catalog_versions_once_and_record_checksums(tmp_pa
     assert "test-feed-token" not in manifest.read_text()
 
 
+def test_default_asset_acquisition_does_not_download_aspire(tmp_path, monkeypatch):
+    monkeypatch.setattr(preparation.shutil, "which", lambda _: "az")
+    packages = []
+
+    def download(command, **kwargs):
+        packages.append(command[command.index("--name") + 1])
+        destination = Path(command[command.index("--path") + 1])
+        (destination / "workload.zip").write_bytes(b"workload")
+
+    monkeypatch.setattr(subprocess, "run", download)
+    manifest = preparation.acquire_assets(tmp_path, "", "test-feed-token")
+    assert len(packages) == len(set(packages)) == 11
+    assert "aspire" not in packages
+    assert "aspire" not in json.loads(manifest.read_text())["assets"]
+
+
 @pytest.mark.parametrize("failure", ["download", "missing", "ambiguous"])
 def test_failed_asset_acquisition_does_not_publish_a_manifest(tmp_path, monkeypatch, failure):
     monkeypatch.setattr(preparation.shutil, "which", lambda _: "az")
