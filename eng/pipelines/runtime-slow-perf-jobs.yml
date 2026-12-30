@@ -1,4 +1,6 @@
 parameters:
+  # Unused. Kept only because dotnet/runtime release/10.0 and release/11.0 perf-slow.yml still pass it;
+  # remove once those branches stop passing it.
   runScheduledJobs: false
   runPrivateJobs: false
   runtimeRepoAlias: runtime
