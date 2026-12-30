@@ -777,6 +777,7 @@ def logical_machine_to_queue(logical_machine: str, internal: bool, os_group: str
                 "perfpixel10a": "Windows.11.Amd64.Pixel.10.Perf",
                 "perfampere": "Windows.Server.Arm64.Perf",
                 "perfviper": "Windows.11.Amd64.Viper.Perf",
+                "perfwombat": "Windows.11.Amd64.Wombat.Perf",
                 "cloudvm": "Windows.10.Amd64"
             }
             return queue_map.get(logical_machine, "Windows.11.Amd64.Tiger.Perf")
@@ -793,9 +794,19 @@ def logical_machine_to_queue(logical_machine: str, internal: bool, os_group: str
                 "perfiphone17": "Mac.iPhone.17.Perf",
                 "perftiger_crossgen": "Ubuntu.1804.Amd64.Tiger.Perf",
                 "perfviper": "Ubuntu.2204.Amd64.Viper.Perf",
+                "perfwombat": "AzureLinux.3.Amd64.Wombat.Perf",
                 "cloudvm": "Ubuntu.2204.Amd64"
             }
             return queue_map.get(logical_machine, "Ubuntu.2204.Amd64.Tiger.Perf")
+
+def resolve_queue(args: RunPerformanceJobArgs):
+    if args.queue is None:
+        if args.logical_machine is None:
+            raise Exception("Either queue or logical machine must be specifed")
+        args.queue = logical_machine_to_queue(args.logical_machine, args.internal, args.os_group, args.architecture)
+        if not args.internal:
+            # Public/PR runs use the stock open queues (Ubuntu on non-Windows), so the logical machine's distro (e.g. azurelinux) doesn't apply.
+            args.os_distro = None if args.os_group == "windows" else "ubuntu"
 
 def get_bdn_arguments(
         run_categories: str,
@@ -1110,10 +1121,7 @@ def run_performance_job(args: RunPerformanceJobArgs):
     channel = args.channel or cleaned_branch_name
     args.framework = get_target_framework(args, channel)
 
-    if args.queue is None:
-        if args.logical_machine is None:
-            raise Exception("Either queue or logical machine must be specifed")
-        args.queue = logical_machine_to_queue(args.logical_machine, args.internal, args.os_group, args.architecture)
+    resolve_queue(args)
 
     if args.performance_repo_ci:
         # needs to be unique to avoid logs overwriting in mc.dot.net

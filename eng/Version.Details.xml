@@ -39,9 +39,9 @@
       <Uri>https://github.com/dotnet/dotnet</Uri>
       <Sha>62062879e69aa5694b6355f4d04287ee00926b77</Sha>
     </Dependency>
-    <Dependency Name="Microsoft.DotNet.XHarness.CLI" Version="11.0.0-prerelease.26526.1">
+    <Dependency Name="Microsoft.DotNet.XHarness.CLI" Version="11.0.0-prerelease.26611.4">
       <Uri>https://github.com/dotnet/xharness</Uri>
-      <Sha>d8aa5d5189e5d31a49a45e671ddee21216fc4607</Sha>
+      <Sha>ac204457edf8e716db60b99aad40d8c6ffee99cd</Sha>
     </Dependency>
     <!--
       Maui Rollback Version mappings, default means generated from sdk version. Allows for manual override of version similar to https://github.com/dotnet/maui/blob/df8cfcf635a590955a8cc3d6cf7ae6280449dd3f/eng/Versions.props#L138-L146, where the logic comes from:
@@ -55,8 +55,8 @@
       Mapping_Microsoft.tvOS.Sdk:default
     -->
     <!-- Dependencies for .NET MAUI workload -->
-    <Dependency Name="Microsoft.Maui.Controls" Version="11.0.10-ci.main.26554.8">
-      <Sha>2f3276c38d7fc3fb0729966951ba4e203617dac1</Sha>
+    <Dependency Name="Microsoft.Maui.Controls" Version="11.0.10-ci.main.26560.1">
+      <Sha>13832fcea25107a19cb8927dc5f54eaa5285f593</Sha>
       <Uri>https://github.com/dotnet/maui</Uri>
     </Dependency>
     <Dependency Name="Microsoft.NET.Sdk" Version="11.0.100-rtm.26553.118">
@@ -67,9 +67,9 @@
       <Sha>62062879e69aa5694b6355f4d04287ee00926b77</Sha>
       <Uri>https://github.com/dotnet/dotnet</Uri>
     </Dependency>
-    <Dependency Name="Microsoft.Android.Sdk.Windows" Version="36.1.127">
+    <Dependency Name="Microsoft.Android.Sdk.Windows" Version="36.1.136">
       <Uri>https://github.com/dotnet/android</Uri>
-      <Sha>976c0b666e99be6e643758b53388146797882e28</Sha>
+      <Sha>121c31709928fa9e20b53bfa238d7376a70efc2f</Sha>
     </Dependency>
     <Dependency Name="Microsoft.NET.Workload.Emscripten.Current.Manifest-9.0.100" Version="9.0.1">
       <Sha>4c9d1b112c16716c2479e054e9ad4db8b5b8c70c</Sha>

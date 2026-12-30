@@ -36,6 +36,12 @@
     <WasmEnableWebcil>true</WasmEnableWebcil>
   </PropertyGroup>
 
+  <!-- The CoreCLR interpreter lane publishes IL only. .NET 12 CoreCLR browser publishing defaults to composite R2R
+       (dotnet/runtime#137495), so opt out explicitly when the R2R lanes' PERFLAB_WASM_READY_TO_RUN isn't set. -->
+  <PropertyGroup Condition="'$(PERFLAB_WASM_READY_TO_RUN)' != 'true' and '$(UseMonoRuntime)' == 'false' and '$(BenchmarkDotNetGatherReferences)' != 'true'">
+    <PublishReadyToRun>false</PublishReadyToRun>
+  </PropertyGroup>
+
   <Target Name="ValidateWasmReadyToRunConfiguration"
           DependsOnTargets="UpdateTargetingAndRuntimePack"
           BeforeTargets="PrepareForWasmBuild"

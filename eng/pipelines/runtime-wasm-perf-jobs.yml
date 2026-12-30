@@ -7,6 +7,12 @@ parameters:
   runtimeRepoAlias: runtime
   performanceRepoAlias: self
   jobParameters: {}
+  # Linux Helix machines the WASM perf jobs run on; each entry produces its own set of jobs.
+  wasmLogicalMachines:
+  - logicalMachine: 'perfviper'
+    osDistro: ''
+  - logicalMachine: 'perfwombat'
+    osDistro: 'azurelinux'
 
 jobs:
 - ${{ if and(eq(parameters.downloadSpecificBuild.buildId, ''), or(eq(parameters.runMono, true), eq(parameters.runProfile, 'v8'))) }}:
@@ -15,82 +21,35 @@ jobs:
   - template: /eng/pipelines/performance/templates/perf-wasm-build-jobs.yml@${{ parameters.runtimeRepoAlias }}
 
 - ${{ if and(eq(parameters.runProfile, 'non-v8'), eq(parameters.runMono, true)) }}:
-  #run mono wasm microbenchmarks perf job
-  - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
-    parameters:
-      jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }} # NOTE: should we move this file out of coreclr tempelates because it contains mono jobs?
-      buildConfig: Release
-      runtimeFlavor: wasm
-      platforms:
-      - linux_x64
-      jobParameters:
-        liveLibrariesBuildConfig: Release
-        runtimeType: wasm
-        codeGenType: 'wasm'
-        runKind: micro
-        logicalMachine: 'perfviper'
-        javascriptEngine: 'javascriptcore'
-        additionalJobIdentifier: javascriptcore
-        downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
-        runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
-        performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
-        ${{ each parameter in parameters.jobParameters }}:
-          ${{ parameter.key }}: ${{ parameter.value }}
+  - ${{ each machine in parameters.wasmLogicalMachines }}:
+    #run mono wasm microbenchmarks perf job
+    - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
+      parameters:
+        jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }} # NOTE: should we move this file out of coreclr tempelates because it contains mono jobs?
+        buildConfig: Release
+        runtimeFlavor: wasm
+        platforms:
+        - linux_x64
+        jobParameters:
+          liveLibrariesBuildConfig: Release
+          runtimeType: wasm
+          codeGenType: 'wasm'
+          runKind: micro
+          logicalMachine: ${{ machine.logicalMachine }}
+          osDistro: ${{ machine.osDistro }}
+          javascriptEngine: 'javascriptcore'
+          additionalJobIdentifier: javascriptcore
+          downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
+          runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
+          performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
+          ${{ each parameter in parameters.jobParameters }}:
+            ${{ parameter.key }}: ${{ parameter.value }}
 
-  #run mono wasm aot microbenchmarks perf job
-  - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
-    parameters:
-      jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }} # note: should we move this file out of coreclr tempelates because it contains mono jobs?
-      buildconfig: Release
-      runtimeflavor: wasm
-      platforms:
-      - linux_x64
-      jobparameters:
-        livelibrariesbuildconfig: Release
-        runtimetype: wasm
-        codegentype: 'aot'
-        runkind: micro
-        logicalMachine: 'perfviper'
-        javascriptengine: 'javascriptcore'
-        additionalJobIdentifier: javascriptcore
-        downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
-        runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
-        performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
-        ${{ each parameter in parameters.jobParameters }}:
-          ${{ parameter.key }}: ${{ parameter.value }}
-
-- ${{ if and(eq(parameters.runProfile, 'v8'), eq(parameters.runMono, true)) }}:
-  # run mono wasm interpreter (default) microbenchmarks perf job
-  - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
-    parameters:
-      jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }}
-      buildConfig: release
-      runtimeFlavor: wasm
-      platforms:
-      - linux_x64
-      jobParameters:
-        liveLibrariesBuildConfig: Release
-        runtimeType: wasm
-        codeGenType: 'wasm'
-        runKind: micro
-        logicalMachine: 'perfviper'
-        javascriptEngine: 'v8'
-        # For working with a newer SDK and a previous TFM (for example SDK 12 and net11.0)
-        #additionalSetupParameters: '--dotnet-versions 11.0.100'
-        additionalJobIdentifier: v8
-        downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
-        runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
-        performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
-        ${{ each parameter in parameters.jobParameters }}:
-          ${{ parameter.key }}: ${{ parameter.value }}
-
-  #run mono wasm aot microbenchmarks perf job
-  # Disabled for runtime-wasm-perf on PRs due to https://github.com/dotnet/runtime/issues/95101
-  - ${{if not(in(variables['Build.DefinitionName'], 'runtime-wasm-perf')) }}:
+    #run mono wasm aot microbenchmarks perf job
     - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
       parameters:
         jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }} # note: should we move this file out of coreclr tempelates because it contains mono jobs?
-        buildconfig: release
+        buildconfig: Release
         runtimeflavor: wasm
         platforms:
         - linux_x64
@@ -99,19 +58,19 @@ jobs:
           runtimetype: wasm
           codegentype: 'aot'
           runkind: micro
-          logicalMachine: 'perfviper'
-          javascriptEngine: 'v8'
-          # For working with a newer SDK and a previous TFM (for example SDK 12 and net11.0)
-          #additionalSetupParameters: '--dotnet-versions 11.0.100' # passed to ci_setup.py
-          additionalJobIdentifier: v8
+          logicalMachine: ${{ machine.logicalMachine }}
+          osDistro: ${{ machine.osDistro }}
+          javascriptengine: 'javascriptcore'
+          additionalJobIdentifier: javascriptcore
           downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
           runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
           performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
           ${{ each parameter in parameters.jobParameters }}:
             ${{ parameter.key }}: ${{ parameter.value }}
 
-  # run mono wasm blazor perf job
-  - ${{ if false }}: # Disabled for now due to https://github.com/dotnet/aspnetcore/issues/64450, reenable tracking issue https://github.com/dotnet/performance/issues/5057
+- ${{ if and(eq(parameters.runProfile, 'v8'), eq(parameters.runMono, true)) }}:
+  - ${{ each machine in parameters.wasmLogicalMachines }}:
+    # run mono wasm interpreter (default) microbenchmarks perf job
     - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
       parameters:
         jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }}
@@ -122,89 +81,147 @@ jobs:
         jobParameters:
           liveLibrariesBuildConfig: Release
           runtimeType: wasm
-          projectFile: $(Build.SourcesDirectory)/eng/testing/performance/blazor_perf.proj
-          runKind: blazor_scenarios
-          isScenario: true
+          codeGenType: 'wasm'
+          runKind: micro
+          logicalMachine: ${{ machine.logicalMachine }}
+          osDistro: ${{ machine.osDistro }}
+          javascriptEngine: 'v8'
           # For working with a newer SDK and a previous TFM (for example SDK 12 and net11.0)
-          #additionalSetupParameters: '--dotnet-versions 11.0.100' # passed to run_performance_job.py
-          logicalMachine: 'perfviper'
+          #additionalSetupParameters: '--dotnet-versions 11.0.100'
+          additionalJobIdentifier: v8
           downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
           runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
           performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
           ${{ each parameter in parameters.jobParameters }}:
             ${{ parameter.key }}: ${{ parameter.value }}
+
+    #run mono wasm aot microbenchmarks perf job
+    # Disabled for runtime-wasm-perf on PRs due to https://github.com/dotnet/runtime/issues/95101
+    - ${{if not(in(variables['Build.DefinitionName'], 'runtime-wasm-perf')) }}:
+      - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
+        parameters:
+          jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }} # note: should we move this file out of coreclr tempelates because it contains mono jobs?
+          buildconfig: release
+          runtimeflavor: wasm
+          platforms:
+          - linux_x64
+          jobparameters:
+            livelibrariesbuildconfig: Release
+            runtimetype: wasm
+            codegentype: 'aot'
+            runkind: micro
+            logicalMachine: ${{ machine.logicalMachine }}
+            osDistro: ${{ machine.osDistro }}
+            javascriptEngine: 'v8'
+            # For working with a newer SDK and a previous TFM (for example SDK 12 and net11.0)
+            #additionalSetupParameters: '--dotnet-versions 11.0.100' # passed to ci_setup.py
+            additionalJobIdentifier: v8
+            downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
+            runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
+            performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
+            ${{ each parameter in parameters.jobParameters }}:
+              ${{ parameter.key }}: ${{ parameter.value }}
+
+    # run mono wasm blazor perf job
+    - ${{ if false }}: # Disabled for now due to https://github.com/dotnet/aspnetcore/issues/64450, reenable tracking issue https://github.com/dotnet/performance/issues/5057
+      - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
+        parameters:
+          jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }}
+          buildConfig: release
+          runtimeFlavor: wasm
+          platforms:
+          - linux_x64
+          jobParameters:
+            liveLibrariesBuildConfig: Release
+            runtimeType: wasm
+            projectFile: $(Build.SourcesDirectory)/eng/testing/performance/blazor_perf.proj
+            runKind: blazor_scenarios
+            isScenario: true
+            # For working with a newer SDK and a previous TFM (for example SDK 12 and net11.0)
+            #additionalSetupParameters: '--dotnet-versions 11.0.100' # passed to run_performance_job.py
+            logicalMachine: ${{ machine.logicalMachine }}
+            osDistro: ${{ machine.osDistro }}
+            downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
+            runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
+            performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
+            ${{ each parameter in parameters.jobParameters }}:
+              ${{ parameter.key }}: ${{ parameter.value }}
 
 - ${{ if eq(parameters.runProfile, 'v8') }}:
-  # Run CoreCLR WASM microbenchmarks perf job
-  # Excluded on release branches — the wasm_coreclr build doesn't exist in older runtime branches.
-  - ${{ if not(startswith(variables['Build.SourceBranch'], 'refs/heads/release')) }}:
-    - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
-      parameters:
-        jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }}
-        buildConfig: release
-        runtimeFlavor: coreclr
-        platforms:
-        - linux_x64
-        jobParameters:
-          liveLibrariesBuildConfig: Release
-          runtimeType: wasm_coreclr
-          codeGenType: 'wasm'
-          runKind: micro
-          logicalMachine: 'perfviper'
-          javascriptEngine: 'v8'
-          additionalJobIdentifier: coreclr_v8
-          downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
-          runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
-          performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
-          ${{ each parameter in parameters.jobParameters }}:
-            ${{ parameter.key }}: ${{ parameter.value }}
+  - ${{ each machine in parameters.wasmLogicalMachines }}:
+    # Run CoreCLR WASM microbenchmarks perf job
+    # Excluded on release branches — the wasm_coreclr build doesn't exist in older runtime branches.
+    - ${{ if not(startswith(variables['Build.SourceBranch'], 'refs/heads/release')) }}:
+      - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
+        parameters:
+          jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }}
+          buildConfig: release
+          runtimeFlavor: coreclr
+          platforms:
+          - linux_x64
+          jobParameters:
+            liveLibrariesBuildConfig: Release
+            runtimeType: wasm_coreclr
+            codeGenType: 'wasm'
+            runKind: micro
+            logicalMachine: ${{ machine.logicalMachine }}
+            osDistro: ${{ machine.osDistro }}
+            javascriptEngine: 'v8'
+            additionalJobIdentifier: coreclr_v8
+            downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
+            runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
+            performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
+            ${{ each parameter in parameters.jobParameters }}:
+              ${{ parameter.key }}: ${{ parameter.value }}
 
-  # Run CoreCLR WASM per-assembly R2R microbenchmarks using the same runtime payload.
-  - ${{ if not(startswith(variables['Build.SourceBranch'], 'refs/heads/release')) }}:
-    - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
-      parameters:
-        jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }}
-        buildConfig: release
-        runtimeFlavor: coreclr
-        platforms:
-        - linux_x64
-        jobParameters:
-          liveLibrariesBuildConfig: Release
-          runtimeType: wasm_coreclr
-          codeGenType: 'wasm'
-          r2rRunType: 'r2r'
-          runKind: micro
-          logicalMachine: 'perfviper'
-          javascriptEngine: 'v8'
-          additionalJobIdentifier: coreclr_r2r_v8
-          downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
-          runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
-          performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
-          ${{ each parameter in parameters.jobParameters }}:
-            ${{ parameter.key }}: ${{ parameter.value }}
+    # Run CoreCLR WASM per-assembly R2R microbenchmarks using the same runtime payload.
+    - ${{ if not(startswith(variables['Build.SourceBranch'], 'refs/heads/release')) }}:
+      - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
+        parameters:
+          jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }}
+          buildConfig: release
+          runtimeFlavor: coreclr
+          platforms:
+          - linux_x64
+          jobParameters:
+            liveLibrariesBuildConfig: Release
+            runtimeType: wasm_coreclr
+            codeGenType: 'wasm'
+            r2rRunType: 'r2r'
+            runKind: micro
+            logicalMachine: ${{ machine.logicalMachine }}
+            osDistro: ${{ machine.osDistro }}
+            javascriptEngine: 'v8'
+            additionalJobIdentifier: coreclr_r2r_v8
+            downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
+            runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
+            performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
+            ${{ each parameter in parameters.jobParameters }}:
+              ${{ parameter.key }}: ${{ parameter.value }}
 
-  # Run CoreCLR WASM composite R2R microbenchmarks using the same runtime payload.
-  # The whole benchmark closure is compiled into one <entry>.r2r.wasm image (PublishReadyToRunComposite=true)
-  # and reported as R2RType=r2r_composite, a history separate from per-assembly R2RType=r2r.
-  - ${{ if not(startswith(variables['Build.SourceBranch'], 'refs/heads/release')) }}:
-    - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
-      parameters:
-        jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }}
-        buildConfig: release
-        runtimeFlavor: coreclr
-        platforms:
-        - linux_x64
-        jobParameters:
-          liveLibrariesBuildConfig: Release
-          runtimeType: wasm_coreclr
-          codeGenType: 'wasm'
-          r2rRunType: 'r2r_composite'
-          runKind: micro
-          logicalMachine: 'perfviper'
-          javascriptEngine: 'v8'
-          additionalJobIdentifier: coreclr_r2r_composite_v8
-          downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
-          runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
-          performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
-          ${{ each parameter in parameters.jobParameters }}:
-            ${{ parameter.key }}: ${{ parameter.value }}
+    # Run CoreCLR WASM composite R2R microbenchmarks using the same runtime payload.
+    # The whole benchmark closure is compiled into one <entry>.r2r.wasm image (PublishReadyToRunComposite=true)
+    # and reported as R2RType=r2r_composite, a history separate from per-assembly R2RType=r2r.
+    - ${{ if not(startswith(variables['Build.SourceBranch'], 'refs/heads/release')) }}:
+      - template: /eng/pipelines/common/platform-matrix.yml@${{ parameters.runtimeRepoAlias }}
+        parameters:
+          jobTemplate: /eng/pipelines/templates/runtime-perf-job.yml@${{ parameters.performanceRepoAlias }}
+          buildConfig: release
+          runtimeFlavor: coreclr
+          platforms:
+          - linux_x64
+          jobParameters:
+            liveLibrariesBuildConfig: Release
+            runtimeType: wasm_coreclr
+            codeGenType: 'wasm'
+            r2rRunType: 'r2r_composite'
+            runKind: micro
+            logicalMachine: ${{ machine.logicalMachine }}
+            osDistro: ${{ machine.osDistro }}
+            javascriptEngine: 'v8'
+            additionalJobIdentifier: coreclr_r2r_composite_v8
+            downloadSpecificBuild: ${{ parameters.downloadSpecificBuild }}
+            runtimeRepoAlias: ${{ parameters.runtimeRepoAlias }}
+            performanceRepoAlias: ${{ parameters.performanceRepoAlias }}
+            ${{ each parameter in parameters.jobParameters }}:
+              ${{ parameter.key }}: ${{ parameter.value }}
