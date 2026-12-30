@@ -20,8 +20,9 @@ namespace System.Memory
         private const int PageSize = 4096;
 
         [Params(
-            4096,   // common buffer size, larger than the memmove p/invoke threshold
-            16384)] // the two buffers fill a 32 KB L1 data cache
+            4096,    // common buffer size, larger than the memmove p/invoke threshold
+            16384,   // the two buffers fill a 32 KB L1 data cache
+            262144)] // large copy, still in the size range where glibc and the Windows runtime use rep movsb
         public int Size; // must be a multiple of PageSize
 
         // (destination - source) % PageSize
