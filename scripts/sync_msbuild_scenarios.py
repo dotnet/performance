@@ -8,8 +8,10 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 
+# Aspire is excluded from this port pending separate workload qualification.
+EXCLUDED_ASSETS = {"aspire"}
+
 BINDINGS = {
-    "aspire": ("Aspire/aspire-src.proj", ["Aspire/src/Aspire.Hosting/ConnectionStringResource.cs"]),
     "azure-core": (
         "AzureCore/sdk/core/Azure.Core/tests/Azure.Core.Tests.csproj",
         ["AzureCore/sdk/core/Azure.Core/src/AzureKeyCredential.cs"]),
@@ -44,6 +46,8 @@ def generate(perfstar_root):
     assets = {}
     scenarios = []
     for item in enabled:
+        if item["asset"] in EXCLUDED_ASSETS:
+            continue
         if item["build_app"] != "dotnet" or item["scenario_kind"] not in KINDS:
             raise ValueError(f"Unimplemented enabled scenario: {item['name']}")
         name = item["asset"]

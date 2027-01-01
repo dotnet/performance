@@ -2,15 +2,6 @@
   "schema_version": 1,
   "source_inventory_sha256": "ca6a7032dae730ba90fec83e8f7c13031317ee6af7f7a7399260e3317ebca015",
   "assets": {
-    "aspire": {
-      "version": "0.0.3",
-      "package": "aspire",
-      "project": "Aspire/aspire-src.proj",
-      "edits": [
-        "Aspire/src/Aspire.Hosting/ConnectionStringResource.cs"
-      ],
-      "arguments": []
-    },
     "azure-core": {
       "version": "0.0.1",
       "package": "azure-core",
@@ -108,50 +99,6 @@
     }
   },
   "scenarios": [
-    {
-      "name": "aspire-rebuild-dotnet",
-      "asset": "aspire",
-      "kind": "rebuild",
-      "mt": false,
-      "iterations": 1,
-      "supported_os": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "name": "aspire-rebuild-mt-dotnet",
-      "asset": "aspire",
-      "kind": "rebuild",
-      "mt": true,
-      "iterations": 1,
-      "supported_os": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "name": "aspire-warm-inc-build-dotnet",
-      "asset": "aspire",
-      "kind": "warm-inc-build",
-      "mt": false,
-      "iterations": 1,
-      "supported_os": [
-        "linux",
-        "windows"
-      ]
-    },
-    {
-      "name": "aspire-warm-inc-build-mt-dotnet",
-      "asset": "aspire",
-      "kind": "warm-inc-build",
-      "mt": true,
-      "iterations": 1,
-      "supported_os": [
-        "linux",
-        "windows"
-      ]
-    },
     {
       "name": "azure-core-rebuild-dotnet",
       "asset": "azure-core",

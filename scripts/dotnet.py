@@ -1106,10 +1106,13 @@ def install(
         verbose: bool,
         install_dir: Optional[str] = None,
         azure_feed_url: Optional[str] = None,
-        internal_build_key: Optional[str] = None) -> None:
+        internal_build_key: Optional[str] = None,
+        archive_path: Optional[str] = None) -> None:
     '''
     Downloads dotnet cli into the tools folder.
     '''
+    if archive_path is not None and (platform != 'win32' or len(versions or channels) != 1):
+        raise ValueError("Retaining an SDK archive requires one Windows SDK selection.")
     __log_script_header("Downloading DotNet Cli")
 
     if not install_dir:
@@ -1173,6 +1176,9 @@ def install(
         '-InstallDir', install_dir,
         '-Architecture', architecture
     ]
+
+    if archive_path is not None:
+        common_cmdline_args += ['-KeepZip', '-ZipPath', archive_path]
 
     if azure_feed_url and internal_build_key:
         common_cmdline_args += ['-AzureFeed', azure_feed_url]

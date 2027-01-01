@@ -1,17 +1,5 @@
 <Project>
   <ItemGroup>
-    <MSBuildScenario Include="aspire-rebuild-dotnet">
-      <SupportedOS>linux;windows</SupportedOS>
-    </MSBuildScenario>
-    <MSBuildScenario Include="aspire-rebuild-mt-dotnet">
-      <SupportedOS>linux;windows</SupportedOS>
-    </MSBuildScenario>
-    <MSBuildScenario Include="aspire-warm-inc-build-dotnet">
-      <SupportedOS>linux;windows</SupportedOS>
-    </MSBuildScenario>
-    <MSBuildScenario Include="aspire-warm-inc-build-mt-dotnet">
-      <SupportedOS>linux;windows</SupportedOS>
-    </MSBuildScenario>
     <MSBuildScenario Include="azure-core-rebuild-dotnet">
       <SupportedOS>linux;windows</SupportedOS>
     </MSBuildScenario>
