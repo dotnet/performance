@@ -72,6 +72,17 @@ jobs:
         - artifactName: 'BuildArtifacts_windows_x86_Release_coreclr'
           files: [ 'BuildArtifacts_windows_x86_Release_coreclr.zip' ]
 
+  - ${{ if containsValue(parameters.buildType, 'coreclr_arm64_osx') }}:
+    - template: /eng/pipelines/templates/upload-build-artifacts-job.yml@${{ parameters.performanceRepoAlias }}
+      parameters:
+        buildType: 'coreclr_arm64_osx'
+        dependencyJobName: build_osx_arm64_release_coreclr
+        repoName: ${{ parameters.repoName }}
+        sha: ${{ parameters.sha }}
+        artifacts:
+        - artifactName: 'BuildArtifacts_osx_arm64_Release_coreclr'
+          files: [ 'BuildArtifacts_osx_arm64_Release_coreclr.tar.gz' ]
+
   - ${{ if containsValue(parameters.buildType, 'coreclr_arm64_android') }}:
     - template: /eng/pipelines/templates/upload-build-artifacts-job.yml@${{ parameters.performanceRepoAlias }}
       parameters:
